@@ -244,7 +244,7 @@ func (cm *ContentMatch) String() string {
 }
 
 // EmptyContentMatch is the match state of an empty content expression: it matches no further content and is a valid end.
-var EmptyContentMatch = &ContentMatch{ValidEnd: true} //nolint:exhaustruct,gochecknoglobals
+var EmptyContentMatch = &ContentMatch{ValidEnd: true} //nolint:exhaustruct_v5,gochecknoglobals
 
 type tokenStream struct {
 	str    string
@@ -385,7 +385,7 @@ func parseExpr(stream *tokenStream) (*expr, errors.E) {
 	if len(exprs) == 1 {
 		return exprs[0], nil
 	}
-	return &expr{kind: exprChoice, exprs: exprs}, nil //nolint:exhaustruct
+	return &expr{kind: exprChoice, exprs: exprs}, nil //nolint:exhaustruct_v5
 }
 
 func parseExprSeq(stream *tokenStream) (*expr, errors.E) {
@@ -403,7 +403,7 @@ func parseExprSeq(stream *tokenStream) (*expr, errors.E) {
 	if len(exprs) == 1 {
 		return exprs[0], nil
 	}
-	return &expr{kind: exprSeq, exprs: exprs}, nil //nolint:exhaustruct
+	return &expr{kind: exprSeq, exprs: exprs}, nil //nolint:exhaustruct_v5
 }
 
 func parseExprSubscript(stream *tokenStream) (*expr, errors.E) {
@@ -413,11 +413,11 @@ func parseExprSubscript(stream *tokenStream) (*expr, errors.E) {
 	}
 	for {
 		if stream.eat("+") {
-			e = &expr{kind: exprPlus, expr: e} //nolint:exhaustruct
+			e = &expr{kind: exprPlus, expr: e} //nolint:exhaustruct_v5
 		} else if stream.eat("*") {
-			e = &expr{kind: exprStar, expr: e} //nolint:exhaustruct
+			e = &expr{kind: exprStar, expr: e} //nolint:exhaustruct_v5
 		} else if stream.eat("?") {
-			e = &expr{kind: exprOpt, expr: e} //nolint:exhaustruct
+			e = &expr{kind: exprOpt, expr: e} //nolint:exhaustruct_v5
 		} else if stream.eat("{") {
 			e, errE = parseExprRange(stream, e)
 			if errE != nil {
@@ -469,7 +469,7 @@ func parseExprRange(stream *tokenStream, e *expr) (*expr, errors.E) {
 	if !stream.eat("}") {
 		return nil, stream.err("unclosed braced range")
 	}
-	return &expr{kind: exprRange, min: minVal, max: maxVal, expr: e}, nil //nolint:exhaustruct
+	return &expr{kind: exprRange, min: minVal, max: maxVal, expr: e}, nil //nolint:exhaustruct_v5
 }
 
 // resolveName resolves a name to the node type of that name, or to all node types (in schema declaration order) whose groups contain the name.
@@ -513,13 +513,13 @@ func parseExprAtom(stream *tokenStream) (*expr, errors.E) {
 			} else if *stream.inline != typ.IsInline() {
 				return nil, stream.err("mixing inline and block content")
 			}
-			exprs = append(exprs, &expr{kind: exprName, value: typ}) //nolint:exhaustruct
+			exprs = append(exprs, &expr{kind: exprName, value: typ}) //nolint:exhaustruct_v5
 		}
 		stream.pos++
 		if len(exprs) == 1 {
 			return exprs[0], nil
 		}
-		return &expr{kind: exprChoice, exprs: exprs}, nil //nolint:exhaustruct
+		return &expr{kind: exprChoice, exprs: exprs}, nil //nolint:exhaustruct_v5
 	}
 	return nil, stream.err("unexpected token", "token", stream.next())
 }
@@ -671,7 +671,7 @@ func dfa(states [][]*nfaEdge) *ContentMatch {
 				}
 				for _, target := range nullFrom(states, ed.to) {
 					if set == nil {
-						set = &outEntry{term: ed.term} //nolint:exhaustruct
+						set = &outEntry{term: ed.term} //nolint:exhaustruct_v5
 						out = append(out, set)
 					}
 					if !slices.Contains(set.set, target) {
@@ -680,7 +680,7 @@ func dfa(states [][]*nfaEdge) *ContentMatch {
 				}
 			}
 		}
-		state := &ContentMatch{ValidEnd: slices.Contains(stateSet, len(states)-1)} //nolint:exhaustruct
+		state := &ContentMatch{ValidEnd: slices.Contains(stateSet, len(states)-1)} //nolint:exhaustruct_v5
 		labeled[joinStates(stateSet)] = state
 		for _, o := range out {
 			slices.SortFunc(o.set, cmp)

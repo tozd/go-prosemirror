@@ -5,12 +5,14 @@ linters:
     - arangolint
     - cyclop
     - depguard
+    - exhaustruct
     - funcorder
     - funlen
     - gocognit
     - gocyclo
     - godox
     - gomodguard
+    - gomodguard_v2
     - nlreturn
     - unqueryvet
     - varnamelen
@@ -19,7 +21,7 @@ linters:
   settings:
     errcheck:
       check-type-assertions: true
-    exhaustruct:
+    exhaustruct_v5:
       allow-empty: true
     goconst:
       ignore-string-values:
@@ -52,6 +54,9 @@ linters:
     testifylint:
       require-error:
         fn-pattern: ^(NoError|NotErrorIs)$
+    wrapcheck:
+      ignore-sig-regexps:
+        - 'gitlab\.com/tozd/go/errors\.E\)?$'
   exclusions:
     generated: strict
     warn-unused: true

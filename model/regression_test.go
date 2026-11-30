@@ -20,7 +20,7 @@ import (
 // regressionParseFragment parses an HTML fragment into a fresh div node, the same way ParseHTML does, for tests that drive the DOMParser directly.
 func regressionParseFragment(t *testing.T, input string) *html.Node {
 	t.Helper()
-	div := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct
+	div := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct_v5
 	nodes, err := html.ParseFragment(strings.NewReader(input), div)
 	require.NoError(t, err)
 	for _, node := range nodes {
@@ -41,18 +41,18 @@ func TestParseOptionsFromToTopNode(t *testing.T) {
 	div := regressionParseFragment(t, "<p>a</p><p>b</p><p>c</p>")
 
 	one, two := 1, 2
-	doc, errE := parser.Parse(div, ParseOptions{From: &one, To: &two}) //nolint:exhaustruct
+	doc, errE := parser.Parse(div, ParseOptions{From: &one, To: &two}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>b</p>", SerializeHTML(doc))
 
-	doc, errE = parser.Parse(div, ParseOptions{From: &one}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{From: &one}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>b</p><p>c</p>", SerializeHTML(doc))
 
 	// TopNode parses the paragraphs into a blockquote container instead of the schema top node.
 	top, errE := s.Node("blockquote", nil, []*Node{mustParagraph(t, s)}, nil)
 	require.NoError(t, errE, "% -+#.1v", errE)
-	doc, errE = parser.Parse(div, ParseOptions{TopNode: top}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{TopNode: top}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	// SerializeHTML emits the content of the top node, so the three paragraphs are emitted directly (the blockquote is the container, not a child).
 	assert.Equal(t, "<p>a</p><p>b</p><p>c</p>", SerializeHTML(doc))
@@ -62,7 +62,7 @@ func TestParseOptionsFromToTopNode(t *testing.T) {
 	// (index 0) and the trailing img (index 3) are skipped.
 	div = regressionParseFragment(t, "<hr><p>foo</p><p>bar</p><img>")
 	three := 3
-	doc, errE = parser.Parse(div, ParseOptions{From: &one, To: &three}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{From: &one, To: &three}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>foo</p><p>bar</p>", SerializeHTML(doc))
 
@@ -70,7 +70,7 @@ func TestParseOptionsFromToTopNode(t *testing.T) {
 	bulletList, errE := s.Nodes["bullet_list"].CreateAndFill(nil, nil, nil)
 	require.NoError(t, errE, "% -+#.1v", errE)
 	div = regressionParseFragment(t, "<li>wow</li><li>such</li>")
-	doc, errE = parser.Parse(div, ParseOptions{TopNode: bulletList}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{TopNode: bulletList}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<li><p>wow</p></li><li><p>such</p></li>", SerializeHTML(doc))
 	assert.Equal(t, "bullet_list", doc.Type.Name)
@@ -113,7 +113,7 @@ func TestParseOptionsPreserveWhitespace(t *testing.T) {
 
 	div := regressionParseFragment(t, "foo   bar")
 
-	doc, errE := parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceTrue}) //nolint:exhaustruct
+	doc, errE := parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceTrue}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>foo   bar</p>", SerializeHTML(doc))
 
@@ -125,14 +125,14 @@ func TestParseOptionsPreserveWhitespace(t *testing.T) {
 	// PreserveWhitespaceTrue keeps runs of spaces but still normalizes newlines to spaces, mirroring the test-dom "normalizes newlines when preserving
 	// whitespace" case.
 	div = regressionParseFragment(t, "<p>foo  bar\nbaz</p>")
-	doc, errE = parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceTrue}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceTrue}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>foo  bar baz</p>", SerializeHTML(doc))
 
 	// PreserveWhitespaceFull keeps even a whitespace-only inline node, mirroring the test-dom "doesn't ignore whitespace-only nodes in preserveWhitespace
 	// full mode" case.
 	div = regressionParseFragment(t, "<span> </span>x")
-	doc, errE = parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceFull}) //nolint:exhaustruct
+	doc, errE = parser.Parse(div, ParseOptions{PreserveWhitespace: PreserveWhitespaceFull}) //nolint:exhaustruct_v5
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p> x</p>", SerializeHTML(doc))
 }
@@ -194,7 +194,7 @@ func TestParseContextRestrictions(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			rule := &ParseRule{Tag: "foo", Node: "horizontal_rule", Context: c.context} //nolint:exhaustruct
+			rule := &ParseRule{Tag: "foo", Node: "horizontal_rule", Context: c.context} //nolint:exhaustruct_v5
 			parser, errE := newDOMParser(s, append([]*ParseRule{rule}, schemaRules(s)...))
 			require.NoError(t, errE, "% -+#.1v", errE)
 			div := regressionParseFragment(t, c.input)
@@ -273,7 +273,7 @@ func TestParseRuleFlags(t *testing.T) {
 	// CloseParent: a br rule closes the enclosing paragraph, so the text after it starts a new paragraph. Mirrors test-dom "can close parent nodes from a rule".
 	t.Run("can close parent nodes from a rule", func(t *testing.T) {
 		t.Parallel()
-		rule := &ParseRule{Tag: "br", CloseParent: true} //nolint:exhaustruct
+		rule := &ParseRule{Tag: "br", CloseParent: true} //nolint:exhaustruct_v5
 		assert.Equal(t, "<p>one</p><p>two</p>", parseWith(t, "<p>one<br>two</p>", rule))
 	})
 
@@ -281,7 +281,7 @@ func TestParseRuleFlags(t *testing.T) {
 	// inside the blockquote. Mirrors test-dom "supports non-consuming node rules".
 	t.Run("supports non-consuming node rules", func(t *testing.T) {
 		t.Parallel()
-		rule := &ParseRule{Tag: "ol", Node: "blockquote", Consuming: &consumingFalse} //nolint:exhaustruct
+		rule := &ParseRule{Tag: "ol", Node: "blockquote", Consuming: &consumingFalse} //nolint:exhaustruct_v5
 		assert.Equal(t, "<blockquote><ol><li><p>one</p></li></ol></blockquote>", parseWith(t, "<ol><p>one</p></ol>", rule))
 	})
 
@@ -289,8 +289,8 @@ func TestParseRuleFlags(t *testing.T) {
 	// both marks. Mirrors test-dom "supports non-consuming style rules", which uses a getAttrs predicate the dialect cannot carry, so the value match is explicit.
 	t.Run("supports non-consuming style rules", func(t *testing.T) {
 		t.Parallel()
-		emRule := &ParseRule{Style: "font-weight", Mark: "em", Consuming: &consumingFalse} //nolint:exhaustruct
-		strongRule := &ParseRule{Style: "font-weight=800", Mark: "strong"}                 //nolint:exhaustruct
+		emRule := &ParseRule{Style: "font-weight", Mark: "em", Consuming: &consumingFalse} //nolint:exhaustruct_v5
+		strongRule := &ParseRule{Style: "font-weight=800", Mark: "strong"}                 //nolint:exhaustruct_v5
 		assert.Equal(t, "<p><em><strong>one</strong></em></p>", parseWith(t, "<p><span style='font-weight: 800'>one</span></p>", emRule, strongRule))
 	})
 
@@ -299,8 +299,8 @@ func TestParseRuleFlags(t *testing.T) {
 	// which is ported in TestParseRuleFromNode.
 	t.Run("ignores styles on skipped nodes", func(t *testing.T) {
 		t.Parallel()
-		emRule := &ParseRule{Style: "font-weight=bold", Mark: "em"} //nolint:exhaustruct
-		skipRule := &ParseRule{Tag: "span", Skip: true}             //nolint:exhaustruct
+		emRule := &ParseRule{Style: "font-weight=bold", Mark: "em"} //nolint:exhaustruct_v5
+		skipRule := &ParseRule{Tag: "span", Skip: true}             //nolint:exhaustruct_v5
 		assert.Equal(t, "<p>abc def</p>", parseWith(t, "<p>abc <span style='font-weight: bold'>def</span></p>", emRule, skipRule))
 		// Without the skip rule the same style is read and wraps the content in an em mark, confirming the skip rule is what suppresses it.
 		assert.Equal(t, "<p>abc <em>def</em></p>", parseWith(t, "<p>abc <span style='font-weight: bold'>def</span></p>", emRule))
@@ -309,14 +309,14 @@ func TestParseRuleFlags(t *testing.T) {
 	// Ignore on a tag rule: the matched element and its content are dropped entirely.
 	t.Run("ignores a tag and its content", func(t *testing.T) {
 		t.Parallel()
-		rule := &ParseRule{Tag: "del", Ignore: true} //nolint:exhaustruct
+		rule := &ParseRule{Tag: "del", Ignore: true} //nolint:exhaustruct_v5
 		assert.Equal(t, "<p>ac</p>", parseWith(t, "<p>a<del>b</del>c</p>", rule))
 	})
 
 	// Ignore on a style rule: an element carrying the matched inline style is dropped together with its content.
 	t.Run("ignores an element matched by a style rule", func(t *testing.T) {
 		t.Parallel()
-		rule := &ParseRule{Style: "font-weight=bold", Ignore: true} //nolint:exhaustruct
+		rule := &ParseRule{Style: "font-weight=bold", Ignore: true} //nolint:exhaustruct_v5
 		assert.Equal(t, "<p>ac</p>", parseWith(t, "<p>a<span style='font-weight: bold'>b</span>c</p>", rule))
 	})
 }
@@ -411,7 +411,7 @@ func TestParseRuleFromNode(t *testing.T) {
 		parser, errE := newDOMParser(s, append(extraRules, schemaRules(s)...))
 		require.NoError(t, errE, "% -+#.1v", errE)
 		div := regressionParseFragment(t, input)
-		doc, errE := parser.Parse(div, ParseOptions{RuleFromNode: ruleFromNode}) //nolint:exhaustruct
+		doc, errE := parser.Parse(div, ParseOptions{RuleFromNode: ruleFromNode}) //nolint:exhaustruct_v5
 		require.NoError(t, errE, "% -+#.1v", errE)
 		return SerializeHTML(doc)
 	}
@@ -424,10 +424,10 @@ func TestParseRuleFromNode(t *testing.T) {
 	// font-weight rule would apply is suppressed, while its content is kept. Without RuleFromNode the same style is read and wraps the content in an em mark.
 	t.Run("ignores styles on skipped nodes", func(t *testing.T) {
 		t.Parallel()
-		emRule := &ParseRule{Style: "font-weight=bold", Mark: "em"} //nolint:exhaustruct
+		emRule := &ParseRule{Style: "font-weight=bold", Mark: "em"} //nolint:exhaustruct_v5
 		skipSpan := func(dom *html.Node) *ParseRule {
 			if isElement(dom, "span") {
-				return &ParseRule{Skip: true} //nolint:exhaustruct
+				return &ParseRule{Skip: true} //nolint:exhaustruct_v5
 			}
 			return nil
 		}
@@ -442,7 +442,7 @@ func TestParseRuleFromNode(t *testing.T) {
 		t.Parallel()
 		asHeading := func(dom *html.Node) *ParseRule {
 			if isElement(dom, "p") {
-				return &ParseRule{Node: "heading", Attrs: Attrs{"level": float64(2)}} //nolint:exhaustruct
+				return &ParseRule{Node: "heading", Attrs: Attrs{"level": float64(2)}} //nolint:exhaustruct_v5
 			}
 			return nil
 		}
@@ -454,7 +454,7 @@ func TestParseRuleFromNode(t *testing.T) {
 		t.Parallel()
 		ignoreBlockquote := func(dom *html.Node) *ParseRule {
 			if isElement(dom, "blockquote") {
-				return &ParseRule{Ignore: true} //nolint:exhaustruct
+				return &ParseRule{Ignore: true} //nolint:exhaustruct_v5
 			}
 			return nil
 		}
@@ -468,7 +468,7 @@ func TestParseRuleFromNode(t *testing.T) {
 		consumingFalse := false
 		asBlockquote := func(dom *html.Node) *ParseRule {
 			if isElement(dom, "ol") {
-				return &ParseRule{Node: "blockquote", Consuming: &consumingFalse} //nolint:exhaustruct
+				return &ParseRule{Node: "blockquote", Consuming: &consumingFalse} //nolint:exhaustruct_v5
 			}
 			return nil
 		}

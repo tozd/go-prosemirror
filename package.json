@@ -5,7 +5,7 @@
   "description": "ProseMirror frontend utilities for Go port of ProseMirror.",
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "repository": {
     "type": "git",

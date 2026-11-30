@@ -229,7 +229,7 @@ func foreignNamespaceShort(uri string) string {
 // newDOMParser creates a parser that targets the given schema, using the given parsing rules. It compiles the CSS selector of every tag rule and parses
 // the declaration of every style rule.
 func newDOMParser(schema *Schema, rules []*ParseRule) (*DOMParser, errors.E) {
-	p := &DOMParser{Schema: schema, Rules: rules} //nolint:exhaustruct
+	p := &DOMParser{Schema: schema, Rules: rules} //nolint:exhaustruct_v5
 	for _, rule := range rules {
 		if rule.Style != "" {
 			prop, value, found := strings.Cut(rule.Style, "=")
@@ -431,7 +431,7 @@ func (cx *parseContext) readStyles(dom *html.Node, marks []*Mark) ([]*Mark, bool
 			if errE != nil {
 				return nil, false, errE
 			}
-			marks = append(marks[:len(marks):len(marks)], mark)
+			marks = append(slices.Clip(marks), mark)
 			if rule.Consuming != nil && !*rule.Consuming {
 				after = rule
 			} else {
@@ -578,7 +578,7 @@ func newNodeContext(typ *NodeType, attrs Attrs, marks []*Mark, solid bool, match
 	if match == nil && options&optOpenLeft == 0 {
 		match = typ.ContentMatch
 	}
-	return &nodeContext{typ: typ, attrs: attrs, marks: marks, solid: solid, match: match, options: options} //nolint:exhaustruct
+	return &nodeContext{typ: typ, attrs: attrs, marks: marks, solid: solid, match: match, options: options} //nolint:exhaustruct_v5
 }
 
 func (nc *nodeContext) findWrapping(node *Node) []*NodeType {
@@ -854,7 +854,7 @@ func (cx *parseContext) addElement(dom *html.Node, marks []*Mark, matchAfter *Pa
 // leafFallback is called for leaf DOM nodes that would otherwise be ignored.
 func (cx *parseContext) leafFallback(dom *html.Node, marks []*Mark) errors.E {
 	if dom.DataAtom == atom.Br && cx.top().typ != nil && cx.top().typ.InlineContent {
-		return cx.addTextNode(&html.Node{Type: html.TextNode, Data: "\n"}, marks) //nolint:exhaustruct
+		return cx.addTextNode(&html.Node{Type: html.TextNode, Data: "\n"}, marks) //nolint:exhaustruct_v5
 	}
 	return nil
 }
@@ -906,7 +906,7 @@ func (cx *parseContext) addElementByRule(dom *html.Node, rule *ParseRule, ruleAt
 		if errE != nil {
 			return errE
 		}
-		marks = append(marks[:len(marks):len(marks)], mark)
+		marks = append(slices.Clip(marks), mark)
 	}
 	startIn := cx.top()
 
@@ -1021,7 +1021,7 @@ func (cx *parseContext) insertNode(node *Node, marks []*Mark, cautious bool) (bo
 			top.match = top.match.MatchType(node.Type)
 		}
 		nodeMarks := NoMarks
-		for _, m := range append(innerMarks[:len(innerMarks):len(innerMarks)], node.Marks...) {
+		for _, m := range append(slices.Clip(innerMarks), node.Marks...) {
 			var allows bool
 			if top.typ != nil {
 				allows = top.typ.AllowsMarkType(m.Type)
@@ -1286,12 +1286,12 @@ func markMayApply(markType *MarkType, nodeType *NodeType) bool {
 // fragment in a div context, the way a browser parses innerHTML, so malformed HTML is repaired rather than reported as an error. The zero value of options
 // reproduces the default parsing behavior.
 func ParseHTML(s *Schema, input string, options ParseOptions) (*Node, errors.E) {
-	divContext := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct
+	divContext := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct_v5
 	nodes, err := html.ParseFragment(strings.NewReader(input), divContext)
 	if err != nil {
 		return nil, errors.Wrap(err, "could not parse HTML")
 	}
-	div := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct
+	div := &html.Node{Type: html.ElementNode, DataAtom: atom.Div, Data: "div"} //nolint:exhaustruct_v5
 	for _, node := range nodes {
 		div.AppendChild(node)
 	}

@@ -31,7 +31,7 @@ You can add it to your project using `go get`:
 go get gitlab.com/tozd/go/prosemirror/model
 ```
 
-It requires Go 1.25 or newer.
+It requires Go 1.27 or newer.
 
 ### TypeScript/JavaScript installation
 
@@ -41,7 +41,7 @@ You can add frontend utilities for Go port of ProseMirror to your project using 
 npm install --save @tozd/prosemirror prosemirror-model
 ```
 
-It requires node 22 or newer.
+It requires node 24 or newer.
 
 ## Usage
 

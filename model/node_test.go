@@ -56,9 +56,11 @@ func (b *nodeTestBuilder) text(text string, marks ...*Mark) *Node {
 
 func (b *nodeTestBuilder) doc(content ...*Node) *Node { return b.node("doc", nil, content...) }
 func (b *nodeTestBuilder) p(content ...*Node) *Node   { return b.node("paragraph", nil, content...) }
+
 func (b *nodeTestBuilder) blockquote(content ...*Node) *Node {
 	return b.node("blockquote", nil, content...)
 }
+
 func (b *nodeTestBuilder) ul(content ...*Node) *Node { return b.node("bullet_list", nil, content...) }
 func (b *nodeTestBuilder) li(content ...*Node) *Node { return b.node("list_item", nil, content...) }
 func (b *nodeTestBuilder) hr() *Node                 { return b.node("horizontal_rule", nil) }
