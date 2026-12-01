@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Changed
 
 - Go 1.27 or newer is required.
@@ -46,7 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Port of prosemirror-model, v1.25.8.
 
-[unreleased]: https://gitlab.com/tozd/go/prosemirror/-/compare/v0.2.0...main
+[unreleased]: https://gitlab.com/tozd/go/prosemirror/-/compare/v0.3.0...main
+[0.3.0]: https://gitlab.com/tozd/go/prosemirror/-/compare/v0.2.0...v0.3.0
 [0.2.0]: https://gitlab.com/tozd/go/prosemirror/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/tozd/go/prosemirror/-/tags/v0.1.0
 
