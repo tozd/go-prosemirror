@@ -17,6 +17,10 @@ These apply to every ported module.
 - Each Go file starts with a comment `Ported from <source>/src/<name>.ts.` Declarations keep the order of the TypeScript
   source, and the TypeScript doc comments (///) become Go doc comments, kept in meaning in sync with the source: on an
   upgrade the comments are re-derived from the updated TypeScript, not patched ad hoc, so the two stay comparable.
+- The Go API follows the upstream API. When an upgrade removes, renames, or changes a ported symbol, the Go symbol is
+  removed, renamed, or changed the same way, even when this breaks the Go API, and the break is documented in
+  CHANGELOG.md. Go symbols are not kept for compatibility with earlier Go releases, and upstream compatibility stubs
+  (like a method emptied but kept for older versions of dependent packages) are not ported.
 - A comment states only the current behavior, or a concrete difference from the TypeScript; it never narrates how the
   code got there (no "previously", no "found in review", no change history; the git log is for that), and it does not
   restate what the code plainly says. Comment style: ASCII only; no contractions (write "do not", "cannot"); double
@@ -171,8 +175,9 @@ inline style tokenizing.
 
 ### Symbol contract
 
-All symbols below live in package model. These signatures are the contract for the package; the code matches them, and a
-re-port after a prosemirror-model upgrade keeps them.
+All symbols below live in package model. These signatures are the contract for the package and the code matches them. A
+re-port after a prosemirror-model upgrade keeps them, except where the upgrade changes the upstream API: the signatures
+then change with it (see the conventions above).
 
 #### comparedeep.go
 
