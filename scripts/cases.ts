@@ -215,11 +215,13 @@ export const caseCategories: CaseCategory[] = [
     fixture: "whitespace-style",
     schema: "basic-schema.json",
     cases: [
-      // The white-space style value is matched against the CSSOM-normalized keyword: the property name is case-sensitive lowercase, the value is
-      // lowercased, and invalid keyword values do not preserve whitespace. These cases pin that the Go detection agrees with the reference CSSOM.
+      // The white-space style value is matched against the CSSOM-normalized keyword: the property name and the value are ASCII case-insensitive (non-ASCII
+      // letters are not folded), and invalid keyword values do not preserve whitespace. These cases pin that the Go detection agrees with the reference CSSOM.
       { name: "white-space pre preserves", input: "<p style='white-space: pre'>a  b</p>" },
       { name: "white-space uppercase value preserves", input: "<p style='white-space: PRE'>a  b</p>" },
-      { name: "white-space uppercase property collapses", input: "<p style='WHITE-SPACE: pre'>a  b</p>" },
+      { name: "white-space uppercase property preserves", input: "<p style='WHITE-SPACE: pre'>a  b</p>" },
+      { name: "white-space non-ASCII property letter collapses", input: "<p style='white-\u017Fpace: pre'>a  b</p>" },
+      { name: "white-space non-ASCII value letter collapses", input: "<p style='white-space: PRE-L\u0130NE'>a  b</p>" },
       { name: "white-space invalid value collapses", input: "<p style='white-space:prewrap'>a  b</p>" },
       { name: "white-space mixed-case pre-wrap preserves", input: "<p style='white-space: Pre-Wrap'>a  b</p>" },
       { name: "white-space pre-line preserves", input: "<p style='white-space: pre-line'>a  b</p>" },

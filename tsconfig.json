@@ -12,6 +12,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "esModuleInterop": true,
+    "rootDir": "src",
     "outDir": "dist",
     "skipLibCheck": false,
     "declaration": true,

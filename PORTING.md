@@ -523,10 +523,11 @@ ported one to one. The ignore list (head, noscript, object, script, style, title
 svg>script, is dropped together with its content and never leaks its body as text. The localPreserveWS check for the
 style attribute inspects the white-space declaration in a style attribute string directly (last declaration wins), since
 there is no CSSOM. It emulates the CSSOM normalization the reference depends on (/pre/.test(dom.style.whiteSpace)): the
-property name is matched case-sensitively as lowercase "white-space", the value is lowercased, and only the keyword
-values pre, pre-wrap, pre-line, preserve are treated as preserving (an invalid value yields no preservation, matching an
-empty CSSOM value). DOM specifics: element name comparisons use html.Node DataAtom/Data (lowercase), text nodes are
-html.TextNode, comments and doctypes fall through addDOM unhandled, previousSibling is PrevSibling.
+property name "white-space" and the value are matched ASCII case-insensitively (non-ASCII letters are not folded), and
+only the keyword values pre, pre-wrap, pre-line, preserve are treated as preserving (an invalid value yields no
+preservation, matching an empty CSSOM value). DOM specifics: element name comparisons use html.Node DataAtom/Data
+(lowercase), text nodes are html.TextNode, comments and doctypes fall through addDOM unhandled, previousSibling is
+PrevSibling.
 
 ParseHTML parses the input as an HTML fragment in a div context (the innerHTML parsing of a div) via html.ParseFragment,
 appends the returned nodes to a fresh div node, and runs the schema's DOMParser over it with the given parse options. Malformed
@@ -689,7 +690,7 @@ corpus of HTML sanitization test inputs; a single trailing newline is stripped f
    clearMark function hook are not ported (coupled to deferred machinery, editor-only, or JS functions the
    JSON dialect cannot carry). The white-space: pre detection for the style attribute is likewise read
    directly over the attribute string, emulating the CSSOM keyword normalization the reference depends on
-   (case-sensitive lowercase property name, lowercased value matched against the white-space keyword set), so it agrees
+   (ASCII case-insensitive property name and value, the value matched against the white-space keyword set), so it agrees
    with the reference on uppercase and invalid values.
 6. to_dom.ts DOM construction is replaced by direct string serialization (to_html.go) with the same mark spanning
    semantics.

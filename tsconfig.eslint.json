@@ -4,6 +4,7 @@
   "exclude": ["node_modules", "dist", "prosemirror"],
   "compilerOptions": {
     "noEmit": true,
+    "rootDir": ".",
     "allowImportingTsExtensions": true,
     "types": ["node"]
   }

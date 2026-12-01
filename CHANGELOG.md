@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Go 1.27 or newer is required.
 - node 24 or newer is required.
 
+### Fixed
+
+- Parsing a `white-space` declaration in a `style` attribute matches browsers: the property name is matched ASCII
+  case-insensitively (`WHITE-SPACE: pre` preserves whitespace), and non-ASCII letters in the value are not folded.
+
 ## [0.2.0] - 2026-06-14
 
 ### Added

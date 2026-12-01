@@ -7,7 +7,6 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "cobertura", "html"],
       include: ["src/**/*.ts"],
-      all: true,
     },
   },
 })

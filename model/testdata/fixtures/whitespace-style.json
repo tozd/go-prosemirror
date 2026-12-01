@@ -42,8 +42,47 @@
       "recanonical": "<p>a b</p>"
     },
     {
-      "name": "white-space uppercase property collapses",
+      "name": "white-space uppercase property preserves",
       "input": "<p style='WHITE-SPACE: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space non-ASCII property letter collapses",
+      "input": "<p style='white-ſpace: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space non-ASCII value letter collapses",
+      "input": "<p style='white-space: PRE-LİNE'>a  b</p>",
       "doc": {
         "type": "doc",
         "content": [

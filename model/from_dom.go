@@ -1224,9 +1224,9 @@ func getAttr(dom *html.Node, name string) (string, bool) {
 }
 
 // styleWhiteSpacePre reports whether the style attribute of the given element declares white-space with a keyword value containing "pre". This mirrors
-// /pre/.test(dom.style.whiteSpace) in the reference, where dom.style.whiteSpace is the CSSOM parsed value: the property name is matched case-sensitively
-// as lowercase, keyword values are normalized to lowercase, and an invalid value yields "". Declarations are split on ";" and the property name and value
-// on the first ":"; the last white-space declaration wins.
+// /pre/.test(dom.style.whiteSpace) in the reference, where dom.style.whiteSpace is the CSSOM parsed value: the property name and keyword values are
+// matched ASCII case-insensitively, and an invalid value yields "". Declarations are split on ";" and the property name and value on the first ":"; the
+// last white-space declaration wins.
 func styleWhiteSpacePre(dom *html.Node) bool {
 	style, ok := getAttr(dom, "style")
 	if !ok {
@@ -1239,8 +1239,9 @@ func styleWhiteSpacePre(dom *html.Node) bool {
 		if !found {
 			continue
 		}
-		if strings.Trim(name, asciiWhitespace) == "white-space" {
-			value = strings.ToLower(strings.Trim(declarationValue, asciiWhitespace))
+		// CSS folds only ASCII letters. The CSSOM rejects the value "PRE-LINE" with U+0130 in place of "I", which Unicode lowercasing would turn into "pre-line".
+		if asciiLower(strings.Trim(name, asciiWhitespace)) == "white-space" {
+			value = asciiLower(strings.Trim(declarationValue, asciiWhitespace))
 		}
 	}
 	switch value {
@@ -1249,6 +1250,17 @@ func styleWhiteSpacePre(dom *html.Node) bool {
 	default:
 		return false
 	}
+}
+
+// asciiLower returns s with ASCII uppercase letters mapped to lowercase and all other bytes unchanged.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // markMayApply is used when finding a mark at the top level of a fragment parse. It checks whether it would be reasonable to apply a given mark type to a

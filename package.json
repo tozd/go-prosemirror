@@ -29,30 +29,30 @@
     "coverage": "vitest --coverage",
     "test-ci": "vitest run --reporter junit --reporter default --outputFile tests.xml --coverage",
     "generate-fixtures": "tsx scripts/generate-fixtures.ts",
-    "upgrade": "ncu -u",
+    "upgrade": "ncu -u --dep dev,optional,peer,prod,packageManager --peer --reject prosemirror-model",
     "prepare": "npm run build"
   },
   "peerDependencies": {
     "prosemirror-model": "^1.25.8"
   },
   "devDependencies": {
-    "@eslint/compat": "^2.0.5",
-    "@eslint/js": "^9.39.1",
-    "@types/jsdom": "^28.0.3",
-    "@types/node": "^24.0.0",
-    "@vitest/coverage-v8": "^4.1.5",
-    "eslint": "^9.39.1",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.5.0",
-    "jsdom": "^29.1.1",
-    "npm-check-updates": "^21.0.3",
-    "prettier": "^3.8.3",
+    "@eslint/compat": "^2.1.1",
+    "@eslint/js": "^10.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "jsdom": "^31.0.1",
+    "npm-check-updates": "^23.1.1",
+    "prettier": "^3.10.1",
     "prettier-plugin-organize-imports": "^4.3.0",
     "prosemirror-model": "^1.25.8",
-    "tsx": "^4.22.4",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.59.0",
-    "vitest": "^4.1.5"
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
   "publishConfig": {
     "access": "public"
