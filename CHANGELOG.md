@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Parsing a `white-space` declaration in a `style` attribute matches browsers for `!important`: it is not part of the
   value (`white-space: pre !important` preserves whitespace), and an important declaration is kept over later
   declarations which are not important.
+- A `style` attribute is parsed as a list of CSS declarations, as browsers parse it: comments are skipped, escapes in
+  property names are decoded, parts which are not declarations are skipped up to the next `;`, and syntactically
+  invalid declarations are ignored, so an earlier valid declaration of the same property stays.
+- Style rules match declarations with `!important` (`font-weight: bold !important`), and an important declaration is
+  kept over later declarations which are not important.
+- Parsing `white-space` in a `style` attribute follows Chrome for the `white-space-collapse`, `text-wrap-mode`, and
+  `text-wrap` properties, CSS Text 4 values (like `preserve-breaks` or `preserve nowrap`), escapes, comments, invalid
+  declarations, and values with `var()` and other substitution functions.
 
 ## [0.2.0] - 2026-06-14
 

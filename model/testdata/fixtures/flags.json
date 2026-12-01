@@ -112,6 +112,25 @@
         ]
       },
       "canonical": "<p>xz</p>"
+    },
+    {
+      "name": "ignore style rule matches important declaration",
+      "input": "<p>x<span style=\"font-style: oblique !important\">y</span>z</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "xz"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>xz</p>"
     }
   ]
 }

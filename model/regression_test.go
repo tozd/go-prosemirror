@@ -738,7 +738,7 @@ func TestNodeStringJSONStringify(t *testing.T) {
 	}
 }
 
-// TestStyleRuleShorthandNotExpanded pins the one documented fidelity boundary of the parser: a style rule matches an inline longhand declaration
+// TestStyleRuleShorthandNotExpanded pins one part of the documented style-matching boundary of the parser: a style rule matches an inline longhand declaration
 // (font-weight: bold), but the same property reached only through a shorthand (font: bold ...) is not matched, because the port does not perform CSSOM
 // shorthand expansion. The reference, running in a browser CSSOM, would match the shorthand, so this case cannot be a conformance fixture.
 func TestStyleRuleShorthandNotExpanded(t *testing.T) {
@@ -753,6 +753,61 @@ func TestStyleRuleShorthandNotExpanded(t *testing.T) {
 	shorthand, errE := CanonicalizeHTML(s, `<p><span style="font: bold 12px serif">x</span></p>`, ParseOptions{})
 	require.NoError(t, errE, "% -+#.1v", errE)
 	assert.Equal(t, "<p>x</p>", shorthand)
+}
+
+// TestStyleRuleValuesNotValidated pins another part of the style-matching boundary: style rule values are checked only for syntactic validity, not
+// against the grammar of the property, so a later declaration with a value invalid for the property replaces an earlier valid one, and an important
+// declaration with such a value is kept over later declarations which are not important. The reference, running in a browser CSSOM, ignores the invalid
+// declaration and matches the valid one, so these cases cannot be conformance fixtures.
+func TestStyleRuleValuesNotValidated(t *testing.T) {
+	t.Parallel()
+
+	s := fixtureSchema(t, "feature-schema.json")
+
+	later, errE := CanonicalizeHTML(s, `<p><span style="font-weight: bold; font-weight: bogus">x</span></p>`, ParseOptions{})
+	require.NoError(t, errE, "% -+#.1v", errE)
+	assert.Equal(t, "<p>x</p>", later)
+
+	important, errE := CanonicalizeHTML(s, `<p><span style="font-weight: bogus !important; font-weight: bold">x</span></p>`, ParseOptions{})
+	require.NoError(t, errE, "% -+#.1v", errE)
+	assert.Equal(t, "<p>x</p>", important)
+}
+
+// TestStyleChromeBehavior pins inline style parsing where jsdom 31, which generates the fixtures, differs from Chrome, which the port follows: jsdom has a
+// white-space-trim longhand of white-space and the white-space-collapse values discard and preserve-spaces, it does not check the arguments of
+// substitution functions, and it accepts a doubled "!important". These cases cannot be conformance fixtures.
+func TestStyleChromeBehavior(t *testing.T) {
+	t.Parallel()
+
+	basic := fixtureSchema(t, "basic-schema.json")
+	feature := fixtureSchema(t, "feature-schema.json")
+
+	for _, c := range []struct {
+		Name   string
+		Schema *Schema
+		Input  string
+		Want   string
+	}{
+		{"longhands without shorthand preserve", basic, `<p style="white-space-collapse: preserve; text-wrap-mode: nowrap">a  b</p>`, "<p>a  b</p>"},
+		{"white-space-trim is ignored", basic, `<p style="white-space: pre; white-space-trim: inherit">a  b</p>`, "<p>a  b</p>"},
+		{"preserve-spaces is invalid", basic, `<p style="white-space: preserve-spaces">a  b</p>`, "<p>a b</p>"},
+		{"trim keyword is invalid in shorthand", basic, `<p style="white-space: preserve discard-before">a  b</p>`, "<p>a b</p>"},
+		{"var without custom property name is invalid", basic, `<p style="white-space: var(pre)">a  b</p>`, "<p>a b</p>"},
+		{"var without comma is invalid", basic, `<p style="white-space: var(--x pre)">a  b</p>`, "<p>a b</p>"},
+		// TODO: Move the doubled important cases to fixtures once jsdom ignores a declaration with a doubled "!important".
+		//       See: https://github.com/jsdom/jsdom/issues/4482
+		{"doubled important is invalid", basic, `<p style="white-space: pre !important !important">a  b</p>`, "<p>a b</p>"},
+		{"doubled important does not override", basic, `<p style="white-space: pre; white-space: normal ! important !">a  b</p>`, "<p>a  b</p>"},
+		{"style rule ignores doubled important", feature, `<p><span style="font-weight: bold !important !important">x</span></p>`, "<p>x</p>"},
+	} {
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+
+			out, errE := CanonicalizeHTML(c.Schema, c.Input, ParseOptions{})
+			require.NoError(t, errE, "% -+#.1v", errE)
+			assert.Equal(t, c.Want, out)
+		})
+	}
 }
 
 // TestForeignNamespacedScriptSanitized checks that a foreign-namespaced script or style element is fully ignored, with its body never extracted as text,

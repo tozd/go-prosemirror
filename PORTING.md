@@ -143,6 +143,7 @@ rules are attached to their node or mark spec rather than written as a standalon
 | src/content.ts                 | model/content.go     | model/content_test.go  |
 | src/schema.ts                  | model/schema.go      | model/schema_test.go   |
 | src/from_dom.ts                | model/from_dom.go    | model/fixtures_test.go |
+| (new) inline style parsing     | model/css.go         | model/fixtures_test.go |
 | src/to_dom.ts (replaced)       | model/to_html.go     | model/fixtures_test.go |
 | (new) string level entrypoints | model/html.go        | model/html_test.go     |
 
@@ -484,10 +485,15 @@ goquery, matching Selectors L3/L4 without a browser) and matches it against html
 "p" compiles fine, so this replaces a hand-rolled tag/attribute matcher rather than supplementing it. Namespace matching
 compares the rule's namespace URI, mapped to the short identifier golang.org/x/net/html stores in html.Node.Namespace
 ("svg", "math", or "" for HTML), against the element's namespace. Style rules read only the element's own inline style
-attribute (the raw style="..." value, tokenized with github.com/tdewolff/parse/v2/css into property/value declarations,
-last declaration winning), never a computed style: shorthand expansion (style="font: bold ..." exposing font-weight) and
-CSSOM value normalization are NOT replicated. This is the single fidelity boundary of the port; everything else parses
-identically to the browser. Style rules produce marks, so they may only appear on mark types (a style rule on a node
+attribute, never a computed style. model/css.go parses the attribute into declarations: it tokenizes the attribute with
+the lexer of github.com/tdewolff/parse/v2/css and follows the CSS Syntax rules for a list of declarations, so comments
+are skipped, escapes in property names are decoded, parts which are not declarations (like at-rules) are skipped up to
+the next ";" outside of functions and blocks, a trailing !important is removed from the value, syntactically invalid
+declarations (an empty value, a stray "!", a closing bracket which closes nothing, a malformed var()) are ignored, and
+the last declaration of a property wins unless an earlier one is important and the later one is not. Shorthand
+expansion (style="font: bold ..." exposing font-weight), checking values against the property grammar, and CSSOM value
+normalization are NOT replicated. This is the fidelity boundary of the port; everything else parses identically to the
+browser. Style rules produce marks, so they may only appear on mark types (a style rule on a node
 type is a compile error). readStyles applies the matching style rules' marks to the element's inline content. The cheap
 parse options From/To/TopNode are honored by Parse, as is ParseOptions.RuleFromNode (the TypeScript ruleFromNode): when
 set it is consulted for every element before the schema tag rules, a non-nil result being used directly (its Attrs taken
@@ -521,14 +527,20 @@ markMayApply, leafFallback, ignoreFallback, and the matchesContext machinery (wi
 ported one to one. The ignore list (head, noscript, object, script, style, title) is matched by local tag name
 (html.Node.Data, lowercased) regardless of namespace, so a foreign-namespaced script or style, such as the script in
 svg>script, is dropped together with its content and never leaks its body as text. The localPreserveWS check for the
-style attribute inspects the white-space declarations in a style attribute string directly, since there is no CSSOM. It
-emulates the CSSOM normalization the reference depends on (/pre/.test(dom.style.whiteSpace)): the property name
-"white-space" and the value are matched ASCII case-insensitively (non-ASCII letters are not folded), a trailing
-!important (whitespace is allowed after the "!") is not part of the value, and only the keyword values pre, pre-wrap,
-pre-line, preserve are treated as preserving (an invalid value yields no preservation, matching an empty CSSOM value).
-The last declaration wins, except that an important declaration with a known keyword value (the preserving ones, normal,
-nowrap, break-spaces, inherit, initial, unset, revert, revert-layer) is kept over later declarations which are not
-important. DOM specifics: element name comparisons use html.Node DataAtom/Data
+style attribute emulates /pre/.test(dom.style.whiteSpace) over the declarations of the style attribute, parsed as for
+style rules, since there is no CSSOM. It models Chrome 159: white-space is a shorthand of white-space-collapse and
+text-wrap-mode (the text-wrap shorthand also sets text-wrap-mode), each of these declarations is checked against the
+grammar of its property (keywords are matched ASCII case-insensitively after decoding escapes, without folding non-ASCII
+letters), invalid declarations are ignored, and an important declaration is kept over later declarations which are not
+important. A value with a substitution function (var(), env(), attr(), if(), or a custom function) is valid when its
+arguments are well formed and stays pending substitution. The shorthand serializes as "" unless both longhands are set
+with the same importance and none has a CSS-wide keyword, so whitespace is preserved when white-space-collapse is
+preserve or preserve-breaks, or when both longhands are pending from one white-space declaration whose value as written
+contains "pre" (the regular expression is case-sensitive and sees escapes as written, so var(--x, pre) preserves while
+var(--x, PRE) does not). jsdom 31, which generates the fixtures, differs from Chrome in some cases: for example, it has
+a third longhand white-space-trim and the white-space-collapse values discard and preserve-spaces, and it does not check
+the arguments of substitution functions. The port follows Chrome in these cases and pins them in Go tests in
+model/regression_test.go instead of fixtures. DOM specifics: element name comparisons use html.Node DataAtom/Data
 (lowercase), text nodes are html.TextNode, comments and doctypes fall through addDOM unhandled, previousSibling is
 PrevSibling.
 
@@ -632,19 +644,19 @@ is a constant. Constant strings are not supported (no schema needs them; an expl
 one does). A style rule's "style" is either a property name ("font-weight", matching any value) or property and value
 ("font-weight=bold"); its "attrs" are all constants; it produces a mark, so it may only appear on a mark type (a style
 rule on a node type is a compile error), and only the element's own inline style declarations are read (no shorthand
-expansion, no CSSOM normalization). Any rule may also carry the serializable flags "consuming", "ignore", "skip", and
-"closeParent": "ignore" drops the matched element or style (and an element's content), "skip" drops the element but
-parses its content, "closeParent" closes the current node when the element matches, and "consuming": false keeps trying
-later rules for the same element or style after this one matches. "consuming" and "ignore" act on both tag and style
-rules; "skip" and "closeParent" are element behaviors that only act on tag rules (they are accepted but inert on style
-rules). "toHTML" tags support "{attr}" placeholders (used for heading levels) and an optional "content" key holding a
-nested toHTML spec (the content hole sits at the innermost element). The fixture schemas live at
-model/testdata/example-schema.json (an example
-editor schema with URL-validated links and a restricted set of marks), model/testdata/basic-schema.json (an approximation
-of prosemirror-schema-basic plus lists, including a nested pre>code code block, used by parser test cases ported from
-test/test-dom.ts), model/testdata/custom-marks-schema.json (a non-spanning mark, for the corresponding test/test-dom.ts
-case), model/testdata/linebreak-schema.json (a linebreakReplacement hard_break and no pre node, for the test/test-dom.ts
-pre whitespace and line break replacement cases), model/testdata/feature-schema.json (a CSS class selector, a style rule,
+expansion, no checking of values against the property grammar, no CSSOM normalization). Any rule may also carry the
+serializable flags "consuming", "ignore", "skip", and "closeParent": "ignore" drops the matched element or style (and an
+element's content), "skip" drops the element but parses its content, "closeParent" closes the current node when the
+element matches, and "consuming": false keeps trying later rules for the same element or style after this one matches.
+"consuming" and "ignore" act on both tag and style rules; "skip" and "closeParent" are element behaviors that only act
+on tag rules (they are accepted but inert on style rules). "toHTML" tags support "{attr}" placeholders (used for heading
+levels) and an optional "content" key holding a nested toHTML spec (the content hole sits at the innermost element). The
+fixture schemas live at model/testdata/example-schema.json (an example editor schema with URL-validated links and a
+restricted set of marks), model/testdata/basic-schema.json (an approximation of prosemirror-schema-basic plus lists,
+including a nested pre>code code block, used by parser test cases ported from test/test-dom.ts),
+model/testdata/custom-marks-schema.json (a non-spanning mark, for the corresponding test/test-dom.ts case),
+model/testdata/linebreak-schema.json (a linebreakReplacement hard_break and no pre node, for the test/test-dom.ts pre
+whitespace and line break replacement cases), model/testdata/feature-schema.json (a CSS class selector, a style rule,
 and a namespace rule, exercising the general parse layer), and model/testdata/flags-schema.json (the consuming, ignore,
 skip, and closeParent parse rule flags on tag and style rules).
 
@@ -685,21 +697,19 @@ corpus of HTML sanitization test inputs; a single trailing newline is stripped f
 4. The DOMParser is built eagerly per schema in NewSchema instead of being cached on demand (Schema.cached does not
    exist).
 5. CSS selector matching uses github.com/andybalholm/cascadia instead of the browser element.matches, and style rules
-   read the inline style attribute (tokenized with github.com/tdewolff/parse/v2/css) instead of the CSSOM. The one
-   resulting behavioral boundary is that style shorthands are not expanded and CSSOM values are not normalized: a style
-   rule matches only the element's own inline longhand declarations (a font-weight rule matches style="font-weight:
-   bold" but not style="font: bold ..."), where the browser-backed reference matches the shorthand too. Everything else
-   parses identically. contentElement, getContent, findPositions, parseSlice, the ResolvedPos context option, and the
-   clearMark function hook are not ported (coupled to deferred machinery, editor-only, or JS functions the
-   JSON dialect cannot carry). The white-space: pre detection for the style attribute is likewise read
-   directly over the attribute string, emulating the CSSOM keyword normalization the reference depends on
-   (ASCII case-insensitive property name and value, a trailing !important stripped from the value, an important
-   declaration with a known keyword kept over later declarations which are not important, the value matched against the
-   white-space keyword set), so it agrees with the reference on uppercase, important, and invalid values. It does not
-   tokenize CSS or fully validate values: comments and escapes in the declaration are not decoded, an invalid
-   declaration replaces an earlier valid one (the CSSOM drops it) unless the earlier one is important with a known
-   keyword and the invalid one is not important, CSS Text 4 values other than preserve (such as preserve-breaks or
-   preserve nowrap) are treated as invalid, and the white-space-collapse and text-wrap-mode longhands are ignored.
+   read the declarations of the inline style attribute (parsed by model/css.go) instead of the CSSOM. The resulting
+   behavioral boundary is that style shorthands are not expanded, values are not checked against the property grammar,
+   and CSSOM values are not normalized: a style rule matches only the element's own inline longhand declarations (a
+   font-weight rule matches style="font-weight: bold" but not style="font: bold ..."), where the browser-backed
+   reference matches the shorthand too, and a later declaration with a value invalid for its property (font-weight:
+   bogus) replaces an earlier one, and an important one (font-weight: bogus !important) is kept over later declarations
+   which are not important, where the reference ignores it. Everything else parses identically. contentElement,
+   getContent, findPositions, parseSlice, the ResolvedPos context option, and the clearMark function hook are not ported
+   (coupled to deferred machinery, editor-only, or JS functions the JSON dialect cannot carry). The white-space: pre
+   detection for the style attribute models the white-space shorthand and its longhands as Chrome 159 parses and
+   serializes them (see from_dom.go above), so it agrees with the reference on uppercase, escaped, important, invalid,
+   CSS Text 4, and var() values. Where jsdom 31, which generates the fixtures, differs from Chrome, the port follows
+   Chrome.
 6. to_dom.ts DOM construction is replaced by direct string serialization (to_html.go) with the same mark spanning
    semantics.
 7. Text node sizes count UTF-16 code units.

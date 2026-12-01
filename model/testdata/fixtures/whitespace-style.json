@@ -332,6 +332,537 @@
       },
       "canonical": "<p>a  b</p>",
       "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space comment inside value preserves",
+      "input": "<p style='white-space: pre /* c */ !important'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space comment before value preserves",
+      "input": "<p style='white-space: /* c */ pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space escaped value preserves",
+      "input": "<p style='white-space: p\\72 e'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space escaped property preserves",
+      "input": "<p style='white-sp\\61 ce: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space trailing backslash collapses",
+      "input": "<p style='white-space: pre\\'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space later invalid value is ignored",
+      "input": "<p style='white-space: pre; white-space: bogus'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space later empty value is ignored",
+      "input": "<p style='white-space: pre; white-space:'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space later string value is ignored",
+      "input": "<p style=\"white-space: pre; white-space: 'normal'\">a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space closing brace makes value invalid",
+      "input": "<p style='white-space: pre}'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space declaration after at-rule preserves",
+      "input": "<p style='@foo { white-space: normal } white-space: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space semicolon inside parentheses is not a separator",
+      "input": "<p style='white-space: pre; x: ( ; white-space: normal )'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space preserve-breaks preserves",
+      "input": "<p style='white-space: preserve-breaks'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space preserve nowrap preserves",
+      "input": "<p style='white-space: preserve nowrap'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space nowrap preserve-breaks preserves",
+      "input": "<p style='white-space: nowrap preserve-breaks'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space break-spaces collapses",
+      "input": "<p style='white-space: break-spaces'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space two collapse keywords are ignored",
+      "input": "<p style='white-space: pre; white-space: preserve preserve-breaks'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space-collapse overrides shorthand",
+      "input": "<p style='white-space: pre; white-space-collapse: collapse'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space-collapse preserve-breaks after nowrap preserves",
+      "input": "<p style='white-space: nowrap; white-space-collapse: preserve-breaks'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "text-wrap-mode keeps preserved whitespace",
+      "input": "<p style='white-space: pre; text-wrap-mode: wrap'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "text-wrap keeps preserved whitespace",
+      "input": "<p style='white-space: pre; text-wrap: balance'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "important shorthand is kept over longhand",
+      "input": "<p style='white-space: pre !important; white-space-collapse: collapse'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "longhands with mixed importance collapse",
+      "input": "<p style='white-space-collapse: preserve !important; white-space: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "CSS-wide longhand collapses",
+      "input": "<p style='white-space: pre; white-space-collapse: inherit'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space var with pre fallback preserves",
+      "input": "<p style='white-space: var(--x, pre)'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space var with uppercase fallback collapses",
+      "input": "<p style='white-space: var(--x, PRE)'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space var overrides earlier keyword",
+      "input": "<p style='white-space: pre; white-space: var(--x)'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space var in longhand collapses",
+      "input": "<p style='white-space: pre; white-space-collapse: var(--x, pre)'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
     }
   ]
 }

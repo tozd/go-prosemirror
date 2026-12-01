@@ -63,6 +63,145 @@
       "canonical": "<p><b>x</b></p>"
     },
     {
+      "name": "style rule matches important declaration",
+      "input": "<p><span style=\"font-weight: bold !important\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p><b>x</b></p>"
+    },
+    {
+      "name": "style rule keeps important declaration",
+      "input": "<p><span style=\"font-weight: bold !important; font-weight: normal\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p><b>x</b></p>"
+    },
+    {
+      "name": "style rule matches uppercase property",
+      "input": "<p><span style=\"FONT-WEIGHT: bold\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p><b>x</b></p>"
+    },
+    {
+      "name": "style rule matches escaped property",
+      "input": "<p><span style=\"font-w\\65ight: bold\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p><b>x</b></p>"
+    },
+    {
+      "name": "style rule ignores later empty declaration",
+      "input": "<p><span style=\"font-weight: bold; font-weight: !important\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p><b>x</b></p>"
+    },
+    {
+      "name": "style rule ignores declaration with stray bang",
+      "input": "<p><span style=\"font-weight: bold !\">x</span></p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>x</p>"
+    },
+    {
       "name": "namespace rule matches foreign element",
       "input": "<svg><circle></circle>shape</svg>",
       "doc": {

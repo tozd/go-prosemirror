@@ -215,9 +215,9 @@ export const caseCategories: CaseCategory[] = [
     fixture: "whitespace-style",
     schema: "basic-schema.json",
     cases: [
-      // The white-space style value is matched against the CSSOM-normalized keyword: the property name and the value are ASCII case-insensitive (non-ASCII
-      // letters are not folded), a trailing "!important" is not part of the value and keeps the declaration over later declarations which are not important,
-      // and invalid keyword values do not preserve whitespace. These cases pin that the Go detection agrees with the reference CSSOM.
+      // The white-space style value is matched as the CSSOM serializes it: the property name and the value are ASCII case-insensitive (non-ASCII letters
+      // are not folded), a trailing "!important" is not part of the value and keeps the declaration over later declarations which are not important, and
+      // invalid declarations are ignored. These cases pin that the Go detection agrees with the reference CSSOM.
       { name: "white-space pre preserves", input: "<p style='white-space: pre'>a  b</p>" },
       { name: "white-space uppercase value preserves", input: "<p style='white-space: PRE'>a  b</p>" },
       { name: "white-space uppercase property preserves", input: "<p style='WHITE-SPACE: pre'>a  b</p>" },
@@ -235,6 +235,39 @@ export const caseCategories: CaseCategory[] = [
       { name: "white-space important normal wins over later pre", input: "<p style='white-space: normal !important; white-space: pre'>a  b</p>" },
       { name: "white-space later important wins over important", input: "<p style='white-space: pre !important; white-space: normal !important'>a  b</p>" },
       { name: "white-space invalid important is dropped", input: "<p style='white-space: bogus !important; white-space: pre'>a  b</p>" },
+      // The style attribute is parsed as a CSS declaration list: comments are skipped, escapes are decoded, parts which are not declarations are skipped up
+      // to the next ";" outside of functions and blocks, and an invalid declaration is ignored, so an earlier valid one stays.
+      { name: "white-space comment inside value preserves", input: "<p style='white-space: pre /* c */ !important'>a  b</p>" },
+      { name: "white-space comment before value preserves", input: "<p style='white-space: /* c */ pre'>a  b</p>" },
+      { name: "white-space escaped value preserves", input: "<p style='white-space: p\\72 e'>a  b</p>" },
+      { name: "white-space escaped property preserves", input: "<p style='white-sp\\61 ce: pre'>a  b</p>" },
+      { name: "white-space trailing backslash collapses", input: "<p style='white-space: pre\\'>a  b</p>" },
+      { name: "white-space later invalid value is ignored", input: "<p style='white-space: pre; white-space: bogus'>a  b</p>" },
+      { name: "white-space later empty value is ignored", input: "<p style='white-space: pre; white-space:'>a  b</p>" },
+      { name: "white-space later string value is ignored", input: `<p style="white-space: pre; white-space: 'normal'">a  b</p>` },
+      { name: "white-space closing brace makes value invalid", input: "<p style='white-space: pre}'>a  b</p>" },
+      { name: "white-space declaration after at-rule preserves", input: "<p style='@foo { white-space: normal } white-space: pre'>a  b</p>" },
+      { name: "white-space semicolon inside parentheses is not a separator", input: "<p style='white-space: pre; x: ( ; white-space: normal )'>a  b</p>" },
+      // CSS Text 4 values: white-space is a shorthand of white-space-collapse and text-wrap-mode, and preserves whitespace when white-space-collapse is
+      // preserve or preserve-breaks.
+      { name: "white-space preserve-breaks preserves", input: "<p style='white-space: preserve-breaks'>a  b</p>" },
+      { name: "white-space preserve nowrap preserves", input: "<p style='white-space: preserve nowrap'>a  b</p>" },
+      { name: "white-space nowrap preserve-breaks preserves", input: "<p style='white-space: nowrap preserve-breaks'>a  b</p>" },
+      { name: "white-space break-spaces collapses", input: "<p style='white-space: break-spaces'>a  b</p>" },
+      { name: "white-space two collapse keywords are ignored", input: "<p style='white-space: pre; white-space: preserve preserve-breaks'>a  b</p>" },
+      // Longhands after the shorthand. Without the shorthand the cases would differ between jsdom, which also has a white-space-trim longhand, and Chrome.
+      { name: "white-space-collapse overrides shorthand", input: "<p style='white-space: pre; white-space-collapse: collapse'>a  b</p>" },
+      { name: "white-space-collapse preserve-breaks after nowrap preserves", input: "<p style='white-space: nowrap; white-space-collapse: preserve-breaks'>a  b</p>" },
+      { name: "text-wrap-mode keeps preserved whitespace", input: "<p style='white-space: pre; text-wrap-mode: wrap'>a  b</p>" },
+      { name: "text-wrap keeps preserved whitespace", input: "<p style='white-space: pre; text-wrap: balance'>a  b</p>" },
+      { name: "important shorthand is kept over longhand", input: "<p style='white-space: pre !important; white-space-collapse: collapse'>a  b</p>" },
+      { name: "longhands with mixed importance collapse", input: "<p style='white-space-collapse: preserve !important; white-space: pre'>a  b</p>" },
+      { name: "CSS-wide longhand collapses", input: "<p style='white-space: pre; white-space-collapse: inherit'>a  b</p>" },
+      // A value with var() is pending substitution and serializes as written, so the result depends on whether the value as written contains "pre".
+      { name: "white-space var with pre fallback preserves", input: "<p style='white-space: var(--x, pre)'>a  b</p>" },
+      { name: "white-space var with uppercase fallback collapses", input: "<p style='white-space: var(--x, PRE)'>a  b</p>" },
+      { name: "white-space var overrides earlier keyword", input: "<p style='white-space: pre; white-space: var(--x)'>a  b</p>" },
+      { name: "white-space var in longhand collapses", input: "<p style='white-space: pre; white-space-collapse: var(--x, pre)'>a  b</p>" },
     ],
   },
   {
@@ -252,9 +285,18 @@ export const caseCategories: CaseCategory[] = [
     cases: [
       // Class selector: "p.foo" matches only a paragraph with class foo (parsed as a callout), while "p" matches any other paragraph regardless of class.
       { name: "class selector matches only the class", input: '<p class="foo">a</p><p class="bar">b</p><p>c</p>' },
-      // Style rule: an inline longhand font-weight: bold declaration applies the bold mark. The shorthand counterpart (style="font: bold ...") is the one
+      // Style rule: an inline longhand font-weight: bold declaration applies the bold mark. The shorthand counterpart (style="font: bold ...") is part of the
       // documented fidelity boundary of the port and is asserted separately in a Go test, since the reference matches it through CSSOM shorthand expansion.
       { name: "style rule matches inline longhand", input: '<p><span style="font-weight: bold">x</span></p>' },
+      // Style rules read the declarations of the style attribute: a trailing "!important" is not part of the value, an important declaration is kept over
+      // later declarations which are not important, property names are ASCII case-insensitive with escapes decoded, and syntactically invalid
+      // declarations are ignored.
+      { name: "style rule matches important declaration", input: '<p><span style="font-weight: bold !important">x</span></p>' },
+      { name: "style rule keeps important declaration", input: '<p><span style="font-weight: bold !important; font-weight: normal">x</span></p>' },
+      { name: "style rule matches uppercase property", input: '<p><span style="FONT-WEIGHT: bold">x</span></p>' },
+      { name: "style rule matches escaped property", input: '<p><span style="font-w\\65ight: bold">x</span></p>' },
+      { name: "style rule ignores later empty declaration", input: '<p><span style="font-weight: bold; font-weight: !important">x</span></p>' },
+      { name: "style rule ignores declaration with stray bang", input: '<p><span style="font-weight: bold !">x</span></p>' },
       // Namespace rule: a foreign svg element matches the namespaced rule; an svg child element with no matching node type is dropped while text is kept.
       { name: "namespace rule matches foreign element", input: "<svg><circle></circle>shape</svg>" },
       // A foreign-namespaced script (and style) is fully ignored, so its body never leaks as text.
@@ -277,6 +319,7 @@ export const caseCategories: CaseCategory[] = [
       { name: "non-consuming style rule applies a second mark", input: '<p><span style="font-weight: 800">one</span></p>' },
       // ignore on a style rule: an element carrying the matched inline style is dropped with its content.
       { name: "ignore style rule drops the element", input: '<p>x<span style="font-style: oblique">y</span>z</p>' },
+      { name: "ignore style rule matches important declaration", input: '<p>x<span style="font-style: oblique !important">y</span>z</p>' },
     ],
   },
   {

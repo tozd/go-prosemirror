@@ -96,7 +96,8 @@ the declarative subset of ProseMirror's `DOMOutputSpec` (including nested elemen
 [PORTING.md](PORTING.md) for the full specification of the dialect.
 
 The one documented fidelity boundary is style matching: a style rule matches only an element's own inline longhand
-declarations and does not perform CSSOM shorthand expansion or value normalization. So `style="font-weight: bold"`
+declarations and does not perform CSSOM shorthand expansion, checking of values against the property grammar, or value
+normalization. So `style="font-weight: bold"`
 matches a `font-weight` rule, but `style="font: bold 12px serif"` (which exposes `font-weight` only after shorthand
 expansion in a browser) does not. Everything else parses identically to the browser. Editor-only behaviors and the
 transform and collaboration layers are out of scope.

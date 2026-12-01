@@ -9,8 +9,6 @@ import (
 	"strings"
 
 	"github.com/andybalholm/cascadia"
-	"github.com/tdewolff/parse/v2"
-	"github.com/tdewolff/parse/v2/css"
 	"gitlab.com/tozd/go/errors"
 	"gitlab.com/tozd/go/x"
 	"golang.org/x/net/html"
@@ -442,25 +440,27 @@ func (cx *parseContext) readStyles(dom *html.Node, marks []*Mark) ([]*Mark, bool
 	return marks, true, nil
 }
 
-// parseInlineStyle parses an inline CSS style attribute into a map from property name (lowercased) to value (trimmed). When a property is declared more
-// than once the last declaration wins, matching the CSSOM. Values are taken verbatim, not normalized.
+// parseInlineStyle parses an inline CSS style attribute into a map from property name (escapes decoded, ASCII-lowercased) to value, without a trailing
+// "!important". Declarations whose value is not syntactically valid are skipped, but values are not checked against the property grammar. When a property
+// is declared more than once the last declaration wins, except that an important declaration is kept over later declarations which are not important,
+// matching the CSSOM. Values are not normalized: whitespace and comments between tokens become a single space, which is dropped next to ",", "/", ":",
+// "!", and "=".
 func parseInlineStyle(style string) map[string]string {
 	result := map[string]string{}
-	parser := css.NewParser(parse.NewInput(strings.NewReader(style)), true)
-	for {
-		grammar, _, data := parser.Next()
-		if grammar == css.ErrorGrammar {
-			return result
-		}
-		if grammar != css.DeclarationGrammar {
+	important := map[string]bool{}
+	for _, declaration := range parseCSSDeclarations(style) {
+		valid, _ := cssValueValid(declaration.Value)
+		// A custom property may have an empty value.
+		if !valid && (len(declaration.Value) > 0 || !strings.HasPrefix(declaration.Name, "--")) {
 			continue
 		}
-		var value strings.Builder
-		for _, token := range parser.Values() {
-			value.Write(token.Data)
+		if important[declaration.Name] && !declaration.Important {
+			continue
 		}
-		result[strings.ToLower(string(data))] = strings.TrimSpace(value.String())
+		result[declaration.Name] = cssValueText(declaration.Value)
+		important[declaration.Name] = declaration.Important
 	}
+	return result
 }
 
 // schemaRules collects the parse rules listed in the node and mark specs of a schema, ordered by decreasing priority (nil counting as 50), with rules of
@@ -1223,60 +1223,183 @@ func getAttr(dom *html.Node, name string) (string, bool) {
 	return "", false
 }
 
-// styleWhiteSpacePre reports whether the style attribute of the given element declares white-space with a keyword value containing "pre". This mirrors
-// /pre/.test(dom.style.whiteSpace) in the reference, where dom.style.whiteSpace is the CSSOM parsed value: the property name and keyword values are
-// matched ASCII case-insensitively, a trailing "!important" is not part of the value, and an invalid value yields "". Declarations are split on ";" and
-// the property name and value on the first ":". The last white-space declaration wins, except that an important declaration with a known keyword value
-// is kept over later declarations which are not important.
+// whiteSpaceLonghand is the state of a longhand of the white-space shorthand (white-space-collapse or text-wrap-mode) in an inline style.
+type whiteSpaceLonghand struct {
+	Declared  bool
+	Important bool
+	// Value is the lowercased keyword or CSS-wide keyword. It is "" when the value is pending substitution.
+	Value string
+	// Pending is the declaration whose value is pending substitution, or nil.
+	Pending *cssDeclaration
+}
+
+// Set sets the longhand to the given value from the given declaration, unless the longhand is important and the declaration is not.
+func (l *whiteSpaceLonghand) Set(value string, pending *cssDeclaration, important bool) {
+	if l.Declared && l.Important && !important {
+		return
+	}
+	*l = whiteSpaceLonghand{Declared: true, Important: important, Value: value, Pending: pending}
+}
+
+// styleWhiteSpacePre reports whether the style attribute of the given element declares white-space whose CSSOM serialization contains "pre". This mirrors
+// /pre/.test(dom.style.whiteSpace) in the reference, as Chrome computes dom.style.whiteSpace: the white-space shorthand and its longhands
+// white-space-collapse and text-wrap-mode (also set by the text-wrap shorthand) are parsed as CSS declarations, invalid declarations are ignored, and an
+// important declaration is kept over later declarations which are not important. The shorthand serializes as "" unless both longhands are set with the
+// same importance. Its serialization contains "pre" when white-space-collapse is preserve or preserve-breaks, or when both longhands come from one
+// white-space declaration with a substitution function (like var()) whose value as written contains "pre".
 func styleWhiteSpacePre(dom *html.Node) bool {
 	style, ok := getAttr(dom, "style")
 	if !ok {
 		return false
 	}
-	const asciiWhitespace = " \t\n\r\f"
-	value := ""
-	important := false
-	for declaration := range strings.SplitSeq(style, ";") {
-		name, declarationValue, found := strings.Cut(declaration, ":")
-		if !found {
+	var collapse, wrap whiteSpaceLonghand
+	declarations := parseCSSDeclarations(style)
+	for i := range declarations {
+		declaration := &declarations[i]
+		switch declaration.Name {
+		case cssWhiteSpace, cssWhiteSpaceCollapse, cssTextWrapMode, cssTextWrap:
+		default:
 			continue
 		}
-		// CSS folds only ASCII letters. The CSSOM rejects the value "PRE-LINE" with U+0130 in place of "I", which Unicode lowercasing would turn into "pre-line".
-		if asciiLower(strings.Trim(name, asciiWhitespace)) != "white-space" {
+		valid, pending := cssValueValid(declaration.Value)
+		if !valid {
 			continue
 		}
-		declarationValue = asciiLower(strings.Trim(declarationValue, asciiWhitespace))
-		// Whitespace is allowed between "!" and "important".
-		beforeImportant, hasImportant := strings.CutSuffix(declarationValue, "important")
-		beforeBang, hasBang := strings.CutSuffix(strings.TrimRight(beforeImportant, asciiWhitespace), "!")
-		declarationImportant := hasImportant && hasBang
-		if declarationImportant {
-			declarationValue = strings.TrimRight(beforeBang, asciiWhitespace)
-		}
-		if important && !declarationImportant {
+		important := declaration.Important
+		// A value with a substitution function is valid for any property when parsing, and stays pending until computing styles.
+		if pending {
+			if declaration.Name != cssTextWrapMode && declaration.Name != cssTextWrap {
+				collapse.Set("", declaration, important)
+			}
+			if declaration.Name != cssWhiteSpaceCollapse {
+				wrap.Set("", declaration, important)
+			}
 			continue
 		}
-		value = declarationValue
-		// The CSSOM drops an invalid declaration even when it is important, so an important declaration blocks later declarations which are not
-		// important only when its value is a known keyword. Other values are not validated and are replaced by later declarations.
-		known, _ := whiteSpaceKeyword(value)
-		important = declarationImportant && known
+		keywords, ok := cssKeywords(declaration.Value)
+		if !ok {
+			continue
+		}
+		if len(keywords) == 1 && cssWideKeyword(keywords[0]) {
+			if declaration.Name != cssTextWrapMode && declaration.Name != cssTextWrap {
+				collapse.Set(keywords[0], nil, important)
+			}
+			if declaration.Name != cssWhiteSpaceCollapse {
+				wrap.Set(keywords[0], nil, important)
+			}
+			continue
+		}
+		switch declaration.Name {
+		case cssWhiteSpace:
+			if collapseValue, wrapValue, ok := whiteSpaceShorthand(keywords); ok {
+				collapse.Set(collapseValue, nil, important)
+				wrap.Set(wrapValue, nil, important)
+			}
+		case cssWhiteSpaceCollapse:
+			if len(keywords) == 1 && whiteSpaceCollapseKeyword(keywords[0]) {
+				collapse.Set(keywords[0], nil, important)
+			}
+		case cssTextWrapMode:
+			if len(keywords) == 1 && textWrapModeKeyword(keywords[0]) {
+				wrap.Set(keywords[0], nil, important)
+			}
+		case cssTextWrap:
+			if wrapValue, ok := textWrapShorthand(keywords); ok {
+				wrap.Set(wrapValue, nil, important)
+			}
+		}
 	}
-	_, preserving := whiteSpaceKeyword(value)
-	return preserving
+	if !collapse.Declared || !wrap.Declared || collapse.Important != wrap.Important {
+		return false
+	}
+	if collapse.Pending != nil || wrap.Pending != nil {
+		// The shorthand serializes as the value as written only when both longhands are pending from the same white-space declaration. The value keeps the
+		// case of the identifiers and the escapes.
+		return collapse.Pending == wrap.Pending && collapse.Pending.Name == cssWhiteSpace && strings.Contains(collapse.Pending.Source, "pre")
+	}
+	// With a CSS-wide keyword the shorthand serializes as that keyword when both longhands have it and as "" otherwise, never containing "pre".
+	if cssWideKeyword(collapse.Value) || cssWideKeyword(wrap.Value) {
+		return false
+	}
+	return collapse.Value == cssPreserve || collapse.Value == cssPreserveBreaks
 }
 
-// whiteSpaceKeyword reports whether value (in lowercase) is one of the white-space keywords the port knows the CSSOM to accept, and whether that keyword
-// preserves whitespace (its CSSOM serialization contains "pre"). Other values the CSSOM accepts are reported as unknown.
-func whiteSpaceKeyword(value string) (bool, bool) {
-	switch value {
-	case "pre", "pre-wrap", "pre-line", "preserve":
-		return true, true
-	case "normal", "nowrap", "break-spaces", "inherit", "initial", "unset", "revert", "revert-layer": //nolint:goconst
-		return true, false
-	default:
-		return false, false
+// whiteSpaceShorthand returns the white-space-collapse and text-wrap-mode values the given keywords of a white-space declaration set. It returns false when
+// the keywords are not a valid white-space value: normal, pre, pre-wrap, pre-line, or at most one white-space-collapse keyword and at most one
+// text-wrap-mode keyword in any order.
+func whiteSpaceShorthand(keywords []string) (string, string, bool) {
+	if len(keywords) == 1 {
+		switch keywords[0] {
+		case "normal": //nolint:goconst
+			return cssCollapse, cssWrap, true
+		case "pre":
+			return cssPreserve, cssNowrap, true
+		case "pre-wrap":
+			return cssPreserve, cssWrap, true
+		case "pre-line":
+			return cssPreserveBreaks, cssWrap, true
+		}
 	}
+	if len(keywords) == 0 || len(keywords) > 2 {
+		return "", "", false
+	}
+	collapseValue, wrapValue := "", ""
+	for _, keyword := range keywords {
+		switch {
+		case collapseValue == "" && whiteSpaceCollapseKeyword(keyword):
+			collapseValue = keyword
+		case wrapValue == "" && textWrapModeKeyword(keyword):
+			wrapValue = keyword
+		default:
+			return "", "", false
+		}
+	}
+	if collapseValue == "" {
+		collapseValue = cssCollapse
+	}
+	if wrapValue == "" {
+		wrapValue = cssWrap
+	}
+	return collapseValue, wrapValue, true
+}
+
+// textWrapShorthand returns the text-wrap-mode value the given keywords of a text-wrap declaration set. It returns false when the keywords are not a valid
+// text-wrap value: at most one text-wrap-mode keyword and at most one text-wrap-style keyword (auto, balance, stable, pretty) in any order.
+func textWrapShorthand(keywords []string) (string, bool) {
+	if len(keywords) == 0 || len(keywords) > 2 {
+		return "", false
+	}
+	wrapValue, style := "", ""
+	for _, keyword := range keywords {
+		switch {
+		case wrapValue == "" && textWrapModeKeyword(keyword):
+			wrapValue = keyword
+		case style == "" && (keyword == "auto" || keyword == "balance" || keyword == "stable" || keyword == "pretty"):
+			style = keyword
+		default:
+			return "", false
+		}
+	}
+	if wrapValue == "" {
+		wrapValue = cssWrap
+	}
+	return wrapValue, true
+}
+
+// whiteSpaceCollapseKeyword reports whether the given lowercased keyword is a white-space-collapse value Chrome accepts. The CSS Text specification also
+// defines discard and preserve-spaces, which Chrome does not accept.
+func whiteSpaceCollapseKeyword(keyword string) bool {
+	switch keyword {
+	case cssCollapse, cssPreserve, cssPreserveBreaks, "break-spaces":
+		return true
+	default:
+		return false
+	}
+}
+
+// textWrapModeKeyword reports whether the given lowercased keyword is a text-wrap-mode value.
+func textWrapModeKeyword(keyword string) bool {
+	return keyword == cssWrap || keyword == cssNowrap
 }
 
 // asciiLower returns s with ASCII uppercase letters mapped to lowercase and all other bytes unchanged.
