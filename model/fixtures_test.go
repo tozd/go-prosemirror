@@ -33,7 +33,9 @@ func fixtureURLValidator(name string, pattern *regexp.Regexp) AttrValidator {
 			return errors.Errorf("%s: value is not a string", name)
 		}
 		if !pattern.MatchString(s) {
-			return errors.Errorf("%s: invalid value: %s", name, s)
+			errE := errors.Errorf("%s: invalid value", name)
+			errors.Details(errE)["value"] = s
+			return errE
 		}
 		return nil
 	}

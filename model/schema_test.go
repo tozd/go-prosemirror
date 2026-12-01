@@ -24,7 +24,9 @@ var (
 func schemaTestLinkURL(value any) errors.E {
 	s, ok := value.(string)
 	if !ok || !schemaTestLinkURLRegexp.MatchString(s) {
-		return errors.Errorf("invalid link URL: %v", value)
+		errE := errors.New("invalid link URL")
+		errors.Details(errE)["value"] = value
+		return errE
 	}
 	return nil
 }
@@ -32,7 +34,9 @@ func schemaTestLinkURL(value any) errors.E {
 func schemaTestResourceURL(value any) errors.E {
 	s, ok := value.(string)
 	if !ok || !schemaTestResourceURLRegexp.MatchString(s) {
-		return errors.Errorf("invalid resource URL: %v", value)
+		errE := errors.New("invalid resource URL")
+		errors.Details(errE)["value"] = value
+		return errE
 	}
 	return nil
 }
@@ -724,7 +728,8 @@ func TestCreateValidatesAttrs(t *testing.T) {
 	t.Run("node attribute failing its validator", func(t *testing.T) {
 		t.Parallel()
 		_, errE := schema.Nodes["blockquote"].Create(Attrs{"cite": "javascript:alert(1)"}, nil, nil)
-		assert.EqualError(t, errE, "invalid resource URL: javascript:alert(1)")
+		require.EqualError(t, errE, "invalid resource URL")
+		assert.Equal(t, "javascript:alert(1)", errors.Details(errE)["value"])
 	})
 
 	t.Run("node attribute equal to its default is not validated", func(t *testing.T) {
@@ -737,18 +742,19 @@ func TestCreateValidatesAttrs(t *testing.T) {
 	t.Run("mark attribute failing its validator", func(t *testing.T) {
 		t.Parallel()
 		_, errE := schema.Marks["link"].Create(Attrs{"href": "javascript:alert(1)"})
-		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+		require.EqualError(t, errE, "invalid link URL")
+		assert.Equal(t, "javascript:alert(1)", errors.Details(errE)["value"])
 		_, errE = schema.Mark("link", Attrs{"href": "javascript:alert(1)"})
-		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+		assert.EqualError(t, errE, "invalid link URL")
 	})
 
 	t.Run("JSON attribute failing its validator", func(t *testing.T) {
 		t.Parallel()
 		_, errE := schema.MarkFromJSON([]byte(`{"type":"link","attrs":{"href":"javascript:alert(1)"}}`))
-		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+		assert.EqualError(t, errE, "invalid link URL")
 		input := `{"type":"doc","content":[{"type":"blockquote","attrs":{"cite":"javascript:alert(1)"},"content":[{"type":"blockquote_paragraph"}]}]}`
 		_, errE = schema.NodeFromJSON([]byte(input))
-		assert.EqualError(t, errE, "invalid resource URL: javascript:alert(1)")
+		assert.EqualError(t, errE, "invalid resource URL")
 	})
 }
 
