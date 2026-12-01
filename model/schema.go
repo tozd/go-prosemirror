@@ -200,7 +200,7 @@ func (nt *NodeType) Whitespace() string {
 	if nt.Spec.Code {
 		return "pre" //nolint:goconst
 	}
-	return "normal"
+	return "normal" //nolint:goconst
 }
 
 // HasRequiredAttrs tells you whether this node type has any required attributes.

@@ -216,7 +216,8 @@ export const caseCategories: CaseCategory[] = [
     schema: "basic-schema.json",
     cases: [
       // The white-space style value is matched against the CSSOM-normalized keyword: the property name and the value are ASCII case-insensitive (non-ASCII
-      // letters are not folded), and invalid keyword values do not preserve whitespace. These cases pin that the Go detection agrees with the reference CSSOM.
+      // letters are not folded), a trailing "!important" is not part of the value and keeps the declaration over later declarations which are not important,
+      // and invalid keyword values do not preserve whitespace. These cases pin that the Go detection agrees with the reference CSSOM.
       { name: "white-space pre preserves", input: "<p style='white-space: pre'>a  b</p>" },
       { name: "white-space uppercase value preserves", input: "<p style='white-space: PRE'>a  b</p>" },
       { name: "white-space uppercase property preserves", input: "<p style='WHITE-SPACE: pre'>a  b</p>" },
@@ -227,6 +228,13 @@ export const caseCategories: CaseCategory[] = [
       { name: "white-space pre-line preserves", input: "<p style='white-space: pre-line'>a  b</p>" },
       { name: "white-space normal collapses", input: "<p style='white-space: normal'>a  b</p>" },
       { name: "white-space nowrap collapses", input: "<p style='white-space: nowrap'>a  b</p>" },
+      { name: "white-space important pre preserves", input: "<p style='white-space: pre !important'>a  b</p>" },
+      { name: "white-space uppercase important with space preserves", input: "<p style='white-space: PRE-WRAP ! IMPORTANT'>a  b</p>" },
+      { name: "white-space misspelled important collapses", input: "<p style='white-space: pre !imp'>a  b</p>" },
+      { name: "white-space important pre wins over later normal", input: "<p style='white-space: pre !important; white-space: normal'>a  b</p>" },
+      { name: "white-space important normal wins over later pre", input: "<p style='white-space: normal !important; white-space: pre'>a  b</p>" },
+      { name: "white-space later important wins over important", input: "<p style='white-space: pre !important; white-space: normal !important'>a  b</p>" },
+      { name: "white-space invalid important is dropped", input: "<p style='white-space: bogus !important; white-space: pre'>a  b</p>" },
     ],
   },
   {

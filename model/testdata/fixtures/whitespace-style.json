@@ -195,6 +195,143 @@
         ]
       },
       "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space important pre preserves",
+      "input": "<p style='white-space: pre !important'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space uppercase important with space preserves",
+      "input": "<p style='white-space: PRE-WRAP ! IMPORTANT'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space misspelled important collapses",
+      "input": "<p style='white-space: pre !imp'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space important pre wins over later normal",
+      "input": "<p style='white-space: pre !important; white-space: normal'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space important normal wins over later pre",
+      "input": "<p style='white-space: normal !important; white-space: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space later important wins over important",
+      "input": "<p style='white-space: pre !important; white-space: normal !important'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a b</p>"
+    },
+    {
+      "name": "white-space invalid important is dropped",
+      "input": "<p style='white-space: bogus !important; white-space: pre'>a  b</p>",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b"
+              }
+            ]
+          }
+        ]
+      },
+      "canonical": "<p>a  b</p>",
+      "recanonical": "<p>a b</p>"
     }
   ]
 }

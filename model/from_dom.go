@@ -1225,8 +1225,9 @@ func getAttr(dom *html.Node, name string) (string, bool) {
 
 // styleWhiteSpacePre reports whether the style attribute of the given element declares white-space with a keyword value containing "pre". This mirrors
 // /pre/.test(dom.style.whiteSpace) in the reference, where dom.style.whiteSpace is the CSSOM parsed value: the property name and keyword values are
-// matched ASCII case-insensitively, and an invalid value yields "". Declarations are split on ";" and the property name and value on the first ":"; the
-// last white-space declaration wins.
+// matched ASCII case-insensitively, a trailing "!important" is not part of the value, and an invalid value yields "". Declarations are split on ";" and
+// the property name and value on the first ":". The last white-space declaration wins, except that an important declaration with a known keyword value
+// is kept over later declarations which are not important.
 func styleWhiteSpacePre(dom *html.Node) bool {
 	style, ok := getAttr(dom, "style")
 	if !ok {
@@ -1234,21 +1235,47 @@ func styleWhiteSpacePre(dom *html.Node) bool {
 	}
 	const asciiWhitespace = " \t\n\r\f"
 	value := ""
+	important := false
 	for declaration := range strings.SplitSeq(style, ";") {
 		name, declarationValue, found := strings.Cut(declaration, ":")
 		if !found {
 			continue
 		}
 		// CSS folds only ASCII letters. The CSSOM rejects the value "PRE-LINE" with U+0130 in place of "I", which Unicode lowercasing would turn into "pre-line".
-		if asciiLower(strings.Trim(name, asciiWhitespace)) == "white-space" {
-			value = asciiLower(strings.Trim(declarationValue, asciiWhitespace))
+		if asciiLower(strings.Trim(name, asciiWhitespace)) != "white-space" {
+			continue
 		}
+		declarationValue = asciiLower(strings.Trim(declarationValue, asciiWhitespace))
+		// Whitespace is allowed between "!" and "important".
+		beforeImportant, hasImportant := strings.CutSuffix(declarationValue, "important")
+		beforeBang, hasBang := strings.CutSuffix(strings.TrimRight(beforeImportant, asciiWhitespace), "!")
+		declarationImportant := hasImportant && hasBang
+		if declarationImportant {
+			declarationValue = strings.TrimRight(beforeBang, asciiWhitespace)
+		}
+		if important && !declarationImportant {
+			continue
+		}
+		value = declarationValue
+		// The CSSOM drops an invalid declaration even when it is important, so an important declaration blocks later declarations which are not
+		// important only when its value is a known keyword. Other values are not validated and are replaced by later declarations.
+		known, _ := whiteSpaceKeyword(value)
+		important = declarationImportant && known
 	}
+	_, preserving := whiteSpaceKeyword(value)
+	return preserving
+}
+
+// whiteSpaceKeyword reports whether value (in lowercase) is one of the white-space keywords the port knows the CSSOM to accept, and whether that keyword
+// preserves whitespace (its CSSOM serialization contains "pre"). Other values the CSSOM accepts are reported as unknown.
+func whiteSpaceKeyword(value string) (bool, bool) {
 	switch value {
 	case "pre", "pre-wrap", "pre-line", "preserve":
-		return true
+		return true, true
+	case "normal", "nowrap", "break-spaces", "inherit", "initial", "unset", "revert", "revert-layer": //nolint:goconst
+		return true, false
 	default:
-		return false
+		return false, false
 	}
 }
 

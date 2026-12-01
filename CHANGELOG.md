@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Parsing a `white-space` declaration in a `style` attribute matches browsers: the property name is matched ASCII
   case-insensitively (`WHITE-SPACE: pre` preserves whitespace), and non-ASCII letters in the value are not folded.
+- Parsing a `white-space` declaration in a `style` attribute matches browsers for `!important`: it is not part of the
+  value (`white-space: pre !important` preserves whitespace), and an important declaration is kept over later
+  declarations which are not important.
 
 ## [0.2.0] - 2026-06-14
 

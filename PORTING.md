@@ -521,11 +521,14 @@ markMayApply, leafFallback, ignoreFallback, and the matchesContext machinery (wi
 ported one to one. The ignore list (head, noscript, object, script, style, title) is matched by local tag name
 (html.Node.Data, lowercased) regardless of namespace, so a foreign-namespaced script or style, such as the script in
 svg>script, is dropped together with its content and never leaks its body as text. The localPreserveWS check for the
-style attribute inspects the white-space declaration in a style attribute string directly (last declaration wins), since
-there is no CSSOM. It emulates the CSSOM normalization the reference depends on (/pre/.test(dom.style.whiteSpace)): the
-property name "white-space" and the value are matched ASCII case-insensitively (non-ASCII letters are not folded), and
-only the keyword values pre, pre-wrap, pre-line, preserve are treated as preserving (an invalid value yields no
-preservation, matching an empty CSSOM value). DOM specifics: element name comparisons use html.Node DataAtom/Data
+style attribute inspects the white-space declarations in a style attribute string directly, since there is no CSSOM. It
+emulates the CSSOM normalization the reference depends on (/pre/.test(dom.style.whiteSpace)): the property name
+"white-space" and the value are matched ASCII case-insensitively (non-ASCII letters are not folded), a trailing
+!important (whitespace is allowed after the "!") is not part of the value, and only the keyword values pre, pre-wrap,
+pre-line, preserve are treated as preserving (an invalid value yields no preservation, matching an empty CSSOM value).
+The last declaration wins, except that an important declaration with a known keyword value (the preserving ones, normal,
+nowrap, break-spaces, inherit, initial, unset, revert, revert-layer) is kept over later declarations which are not
+important. DOM specifics: element name comparisons use html.Node DataAtom/Data
 (lowercase), text nodes are html.TextNode, comments and doctypes fall through addDOM unhandled, previousSibling is
 PrevSibling.
 
@@ -690,8 +693,13 @@ corpus of HTML sanitization test inputs; a single trailing newline is stripped f
    clearMark function hook are not ported (coupled to deferred machinery, editor-only, or JS functions the
    JSON dialect cannot carry). The white-space: pre detection for the style attribute is likewise read
    directly over the attribute string, emulating the CSSOM keyword normalization the reference depends on
-   (ASCII case-insensitive property name and value, the value matched against the white-space keyword set), so it agrees
-   with the reference on uppercase and invalid values.
+   (ASCII case-insensitive property name and value, a trailing !important stripped from the value, an important
+   declaration with a known keyword kept over later declarations which are not important, the value matched against the
+   white-space keyword set), so it agrees with the reference on uppercase, important, and invalid values. It does not
+   tokenize CSS or fully validate values: comments and escapes in the declaration are not decoded, an invalid
+   declaration replaces an earlier valid one (the CSSOM drops it) unless the earlier one is important with a known
+   keyword and the invalid one is not important, CSS Text 4 values other than preserve (such as preserve-breaks or
+   preserve nowrap) are treated as invalid, and the white-space-collapse and text-wrap-mode longhands are ignored.
 6. to_dom.ts DOM construction is replaced by direct string serialization (to_html.go) with the same mark spanning
    semantics.
 7. Text node sizes count UTF-16 code units.
