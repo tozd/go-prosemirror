@@ -446,7 +446,7 @@ validate through validateAttr, for which a value equal (compareDeep) to the decl
 and skips the validator. The default is acceptable by definition: computeAttrs fills it in for an absent value, and the
 onInvalid "drop" policy replaces an invalid value with it during HTML parsing (for example a null cite on a blockquote
 must not be run through the resourceURL validator). Implementations constructing a ProseMirror schema from the shared
-JSON must apply the same rule when wiring named validators into AttributeSpec.validate.
+JSON must apply the same rule when wiring named validators into AttributeSpec.validate, as buildSchema does.
 
 #### from_dom.go
 

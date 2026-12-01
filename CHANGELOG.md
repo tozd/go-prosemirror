@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A value equal to the attribute default is not validated.
 - A `body` element without a matching parse rule is parsed as a block element.
 - prosemirror-model 1.25.13 is required as a peer dependency of the NPM package.
+- `buildSchema` passes attribute validators to prosemirror-model, so attribute values are validated when nodes and marks
+  are created, by `Node.fromJSON`, and by `Node.check`, as in Go. A value equal to the attribute default is not
+  validated.
+- `buildSchema` throws on an unknown validator name and on a parse rule extracting an undeclared attribute, instead of
+  throwing during HTML parsing.
+- `buildAttrs`, `translateNodeSpec`, and `translateMarkSpec` accept validators and the type name as additional
+  arguments.
+
+### Fixed
+
+- `buildSchema` accepts unions of builtin types (like `"string|null"`) in `validate`, as `NewSchema` does.
 
 ### Removed
 

@@ -118,8 +118,67 @@ test("applies named validators: drop replaces the invalid value with the default
 })
 
 test("throws on a schema that references a validator the registry does not supply", () => {
-  const schema = buildSchema(validatedSchemaJSON("rejectRule")) // no validators passed
-  assert.throws(() => parse(schema, '<p><a href="/ok">x</a></p>'), /unknown validator/)
+  assert.throws(() => buildSchema(validatedSchemaJSON("rejectRule")), /unknown validator "path" for attribute "href"/) // no validators passed
+})
+
+test("throws on a schema that references an unknown builtin type", () => {
+  const json = validatedSchemaJSON("rejectRule")
+  json.marks!.link.attrs!.href.validate = "string|undefined"
+  assert.throws(() => buildSchema(json), /unknown validator "undefined" for attribute "href"/)
+})
+
+test("validates attribute values when nodes and marks are created", () => {
+  const schema = buildSchema(validatedSchemaJSON("rejectRule"), { validators: pathValidators })
+  assert.throws(() => schema.marks.link.create({ href: "javascript:bad" }), RangeError, "Invalid value for attribute href on type link")
+  assert.equal(schema.marks.link.create({ href: "/ok" }).attrs.href, "/ok")
+  // A value equal to the default is valid without running the validator, which rejects null.
+  assert.isNull(schema.marks.link.create({ href: null }).attrs.href)
+  assert.isNull(schema.marks.link.create().attrs.href)
+})
+
+test("validates attribute values in Node.check and Node.fromJSON", () => {
+  const schema = buildSchema(validatedSchemaJSON("rejectRule"), { validators: pathValidators })
+  const linked = (href: unknown) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href } }] }] }],
+  })
+  schema.nodeFromJSON(linked("/ok")).check()
+  schema.nodeFromJSON(linked(null)).check()
+  assert.throws(() => schema.nodeFromJSON(linked("javascript:bad")), RangeError, "Invalid value for attribute href on type link")
+  const doc = schema.nodeFromJSON(linked("/ok"))
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-explicit-any
+  ;(doc.firstChild!.firstChild!.marks[0].attrs as any).href = "javascript:bad"
+  assert.throws(() => doc.check(), RangeError, "Invalid value for attribute href on type link")
+})
+
+test("validates attribute values with builtin type unions", () => {
+  const schema = buildSchema({
+    nodes: {
+      doc: { content: "block+" },
+      paragraph: { group: "block", content: "inline*", toHTML: { tag: "p" }, parseHTML: [{ tag: "p" }] },
+      heading: {
+        group: "block",
+        content: "inline*",
+        attrs: { level: { default: 1, validate: "number" } },
+        toHTML: { tag: "h{level}" },
+        parseHTML: [{ tag: "h1", attrs: { level: 1 } }],
+      },
+      text: { group: "inline" },
+    },
+    marks: {
+      link: {
+        attrs: { href: { validate: "string" }, title: { default: null, validate: "string|null" } },
+        toHTML: { tag: "a", attrs: ["href", "title"] },
+        parseHTML: [{ tag: "a[href]", attrs: { href: "href", title: "title" } }],
+      },
+    },
+  })
+  assert.throws(() => schema.nodes.heading.create({ level: "huh" }), RangeError, "Invalid value for attribute level on type heading")
+  assert.throws(() => schema.marks.link.create({ href: 55 }), RangeError, "Invalid value for attribute href on type link")
+  assert.equal(schema.marks.link.create({ href: "/x", title: "t" }).attrs.title, "t")
+  const doc = parse(schema, '<h1>a</h1><p><a href="/x" title="t">b</a></p>')
+  expect(doc.toString()).toBe('doc(heading("a"), paragraph(link("b")))')
+  doc.check()
 })
 
 test("matches inline style rules to marks", () => {

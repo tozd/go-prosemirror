@@ -75,13 +75,14 @@ The same schema JSON can be built into a ProseMirror schema in the browser:
 ```ts
 import { buildSchema } from "@tozd/prosemirror"
 
-const schema = buildSchema(schemaJSON, { linkURL: validateLinkURL })
+const schema = buildSchema(schemaJSON, { validators: { linkURL: validateLinkURL } })
 ```
 
-`buildSchema` takes a parsed schema JSON object and a registry of named attribute validators and returns a
-`prosemirror-model` `Schema`, with `parseDOM` and `toDOM` derived from the dialect, the browser-usable counterpart of
-`model.NewSchema`. `prosemirror-model` is a peer dependency. The frontend and the Go backend build the same schema from
-one shared JSON definition.
+`buildSchema` accepts a parsed schema JSON object and callbacks with a registry of named attribute validators and returns
+a `prosemirror-model` `Schema`, with `parseDOM` and `toDOM` derived from the dialect, the browser-usable counterpart of
+`model.NewSchema`. Attribute values are validated as in Go: when nodes and marks are created (and so in
+`Node.fromJSON`), by `Node.check`, and when attributes are extracted from HTML. `prosemirror-model` is a peer
+dependency. The frontend and the Go backend build the same schema from one shared JSON definition.
 
 ## Schema JSON dialect
 
