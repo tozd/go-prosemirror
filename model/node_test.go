@@ -16,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gitlab.com/tozd/go/errors"
 	"gitlab.com/tozd/go/x"
 )
 
@@ -67,12 +68,19 @@ func (b *nodeTestBuilder) hr() *Node                 { return b.node("horizontal
 func (b *nodeTestBuilder) br() *Node                 { return b.node("hard_break", nil) }
 func (b *nodeTestBuilder) img() *Node                { return b.node("image", Attrs{"src": "img.png"}) }
 
-// nodeTestValidateSchemaJSON is a minimal schema with a validated attribute, mirroring the validate option which prosemirror-schema-basic puts
-// on the src attribute of the image node in the TypeScript test suite (the basic-schema.json fixture does not declare validators).
+// nodeTestValidateSchemaJSON is a minimal schema with validated attributes, mirroring the validate options which prosemirror-schema-basic puts
+// on the src attribute of the image node and the level attribute of the heading node in the TypeScript test suite (the basic-schema.json
+// fixture does not declare validators).
 const nodeTestValidateSchemaJSON = `{
 	"nodes": {
 		"doc": {"content": "block+"},
 		"paragraph": {"group": "block", "content": "inline*", "toHTML": {"tag": "p"}},
+		"heading": {
+			"group": "block",
+			"content": "inline*",
+			"attrs": {"level": {"default": 1, "validate": "number"}},
+			"toHTML": {"tag": "h{level}"}
+		},
 		"text": {"group": "inline"},
 		"image": {
 			"inline": true,
@@ -82,6 +90,27 @@ const nodeTestValidateSchemaJSON = `{
 		}
 	}
 }`
+
+func TestNodeCreate(t *testing.T) {
+	t.Parallel()
+	custom, errE := NewSchema([]byte(nodeTestValidateSchemaJSON), SchemaCallbacks{})
+	require.NoError(t, errE, "% -+#.1v", errE)
+
+	t.Run("checks attributes on node creation", func(t *testing.T) {
+		t.Parallel()
+		_, errE := custom.Nodes["heading"].Create(Attrs{"level": "huh"}, nil, nil)
+		require.EqualError(t, errE, "unexpected attribute value type")
+		assert.Equal(t, "number", errors.Details(errE)["expected"])
+	})
+
+	t.Run("checks attributes in CreateChecked and CreateAndFill", func(t *testing.T) {
+		t.Parallel()
+		_, errE := custom.Nodes["heading"].CreateChecked(Attrs{"level": "huh"}, nil, nil)
+		assert.EqualError(t, errE, "unexpected attribute value type")
+		_, errE = custom.Nodes["heading"].CreateAndFill(Attrs{"level": "huh"}, nil, nil)
+		assert.EqualError(t, errE, "unexpected attribute value type")
+	})
+}
 
 func TestNodeString(t *testing.T) {
 	t.Parallel()
@@ -468,8 +497,10 @@ func TestNodeCheck(t *testing.T) {
 		t.Parallel()
 		custom, errE := NewSchema([]byte(nodeTestValidateSchemaJSON), SchemaCallbacks{})
 		require.NoError(t, errE, "% -+#.1v", errE)
-		node, errE := custom.Nodes["image"].Create(Attrs{"src": true}, nil, nil)
-		require.NoError(t, errE, "% -+#.1v", errE)
+		// Create validates the given attribute values, so a node with a wrong attribute type is constructed directly for Check to notice.
+		_, errE = custom.Nodes["image"].Create(Attrs{"src": true}, nil, nil)
+		assert.EqualError(t, errE, "unexpected attribute value type")
+		node := newNode(custom.Nodes["image"], Attrs{"src": true}, nil, nil)
 		assert.EqualError(t, node.Check(), "unexpected attribute value type")
 	})
 

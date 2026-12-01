@@ -34,62 +34,43 @@ func defaultAttrs(attrs map[string]*Attribute) Attrs {
 	return defaults
 }
 
-// computeAttrs completes the given attribute values with defaults from the declared attributes, erroring when a value for an attribute without a default is
-// missing.
+// computeAttrs completes the given attribute values with defaults from the declared attributes and validates the given values, erroring when a value for an
+// attribute without a default is missing or when a given value fails validation. Defaults are not validated. Given values for undeclared attributes are
+// ignored.
 func computeAttrs(attrs map[string]*Attribute, value Attrs) (Attrs, errors.E) {
 	built := Attrs{}
 	for _, name := range slices.Sorted(maps.Keys(attrs)) {
+		attr := attrs[name]
 		given, ok := value[name]
 		if !ok {
-			attr := attrs[name]
 			if !attr.HasDefault {
 				errE := errors.New("no value supplied for attribute")
 				errors.Details(errE)["attribute"] = name
 				return nil, errE
 			}
 			given = attr.Default
+		} else {
+			errE := validateAttr(attr, given)
+			if errE != nil {
+				return nil, errE
+			}
 		}
 		built[name] = given
 	}
 	return built, nil
 }
 
-// checkAttrs checks the given attribute values against the declared attributes: undeclared attributes, missing declared attributes, and validation failures
-// are errors. A value equal to the declared attribute default is always valid without running the validator: the default is what an absent value decodes to
-// and what the onInvalid "drop" policy produces during HTML parsing, so it is acceptable by definition. The kind argument is "node" or "mark" and is used in
-// error messages together with the type name.
-func checkAttrs(attrs map[string]*Attribute, values Attrs, kind, name string) errors.E {
-	for _, attr := range slices.Sorted(maps.Keys(values)) {
-		if _, ok := attrs[attr]; !ok {
-			errE := errors.New("unsupported attribute")
-			details := errors.Details(errE)
-			details["attribute"] = attr
-			details["kind"] = kind
-			details["type"] = name
-			return errE
-		}
+// validateAttr runs the validator of the attribute on the given value, returning its error. A value equal to the declared attribute default is always valid
+// without running the validator. The default is acceptable by definition: computeAttrs fills it in for an absent value, and the onInvalid "drop" policy
+// replaces an invalid value with it during HTML parsing.
+func validateAttr(attr *Attribute, value any) errors.E {
+	if attr.Validate == nil {
+		return nil
 	}
-	for _, attr := range slices.Sorted(maps.Keys(attrs)) {
-		value, ok := values[attr]
-		if !ok {
-			errE := errors.New("missing attribute")
-			details := errors.Details(errE)
-			details["attribute"] = attr
-			details["kind"] = kind
-			details["type"] = name
-			return errE
-		}
-		if attrs[attr].HasDefault && compareDeep(value, attrs[attr].Default) {
-			continue
-		}
-		if attrs[attr].Validate != nil {
-			errE := attrs[attr].Validate(value)
-			if errE != nil {
-				return errE
-			}
-		}
+	if attr.HasDefault && compareDeep(value, attr.Default) {
+		return nil
 	}
-	return nil
+	return attr.Validate(value)
 }
 
 // initAttrs compiles the attribute specs of a node or mark type into Attribute values, resolving validator names against the given validator registry.
@@ -227,8 +208,8 @@ func (nt *NodeType) computeAttrs(attrs Attrs) (Attrs, errors.E) {
 }
 
 // Create creates a Node of this type. The given attributes are checked and defaulted (you can pass nil to use the type's defaults entirely, if no required
-// attributes exist). The content may be nil for the empty fragment. Similarly marks may be nil to default to the empty set of marks. Creating a node of the
-// text type is an error.
+// attributes exist): a missing value for an attribute without a default and a given value which fails the attribute's validation are errors. The content may
+// be nil for the empty fragment. Similarly marks may be nil to default to the empty set of marks. Creating a node of the text type is an error.
 func (nt *NodeType) Create(attrs Attrs, content *Fragment, marks []*Mark) (*Node, errors.E) {
 	if nt.IsText {
 		return nil, errors.New("cannot construct text nodes")
@@ -320,11 +301,6 @@ func (nt *NodeType) CheckContent(content *Fragment) errors.E {
 		return errE
 	}
 	return nil
-}
-
-// CheckAttrs checks the given attribute values against the attributes declared for this node type.
-func (nt *NodeType) CheckAttrs(attrs Attrs) errors.E {
-	return checkAttrs(nt.Attrs, attrs, "node", nt.Name)
 }
 
 // AllowsMarkType checks whether the given mark type is allowed in this node.
@@ -607,7 +583,7 @@ func newMarkType(name string, rank int, schema *Schema, spec *MarkSpec, validato
 }
 
 // Create creates a mark of this type. attrs may be nil or an object containing only some of the mark's attributes. The others, if they have defaults, will be
-// added.
+// added. A missing value for an attribute without a default and a given value which fails the attribute's validation are errors.
 func (mt *MarkType) Create(attrs Attrs) (*Mark, errors.E) {
 	if attrs == nil && mt.instance != nil {
 		return mt.instance, nil
@@ -668,11 +644,6 @@ func (mt *MarkType) IsInSet(set []*Mark) *Mark {
 		}
 	}
 	return nil
-}
-
-// CheckAttrs checks the given attribute values against the attributes declared for this mark type.
-func (mt *MarkType) CheckAttrs(attrs Attrs) errors.E {
-	return checkAttrs(mt.Attrs, attrs, "mark", mt.Name)
 }
 
 // Excludes queries whether the given mark type is excluded by this one.
@@ -789,9 +760,10 @@ type AttributeSpec struct {
 	// HasDefault is whether the "default" key was present in the JSON spec.
 	HasDefault bool
 
-	// Validate names a validator for values of this attribute, used when deserializing from JSON, when running Node.Check, and when extracting attributes
-	// during HTML parsing. The name is looked up first in the validator registry passed to NewSchema; otherwise it must be a "|" separated string of the
-	// primitive type names "string", "number", "boolean", and "null", and values not of one of those types are rejected. Empty means no validation.
+	// Validate names a validator for values of this attribute, used when initializing a node or mark with this attribute, when running Node.Check, and when
+	// extracting attributes during HTML parsing. The name is looked up first in the validator registry passed to NewSchema; otherwise it must be a "|"
+	// separated string of the primitive type names "string", "number", "boolean", and "null", and values not of one of those types are rejected. Empty means
+	// no validation.
 	Validate string
 
 	// OnInvalid governs HTML parse behavior when extraction of this attribute fails validation: "rejectRule" (the default when empty) rejects the whole parse

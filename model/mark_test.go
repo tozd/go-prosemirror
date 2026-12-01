@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gitlab.com/tozd/go/errors"
 	"gitlab.com/tozd/go/x"
 )
 
@@ -85,6 +86,32 @@ func markTestJSON(t *testing.T, set []*Mark) string {
 	data, errE := x.MarshalWithoutEscapeHTML(set)
 	require.NoError(t, errE, "% -+#.1v", errE)
 	return string(data)
+}
+
+// markTestValidateSchemaJSON is a minimal schema with the validate option which prosemirror-schema-basic puts on the href attribute of the link mark in the
+// TypeScript test suite (the basic-schema.json fixture does not declare validators).
+const markTestValidateSchemaJSON = `{
+	"nodes": {
+		"doc": {"content": "paragraph+"},
+		"paragraph": {"content": "text*", "toHTML": {"tag": "p"}},
+		"text": {}
+	},
+	"marks": {
+		"link": {"attrs": {"href": {"validate": "string"}, "title": {"default": null}}, "toHTML": {"tag": "a", "attrs": ["href", "title"]}}
+	}
+}`
+
+func TestMarkCreate(t *testing.T) {
+	t.Parallel()
+	schema, errE := NewSchema([]byte(markTestValidateSchemaJSON), SchemaCallbacks{})
+	require.NoError(t, errE, "% -+#.1v", errE)
+
+	t.Run("checks attributes on mark creation", func(t *testing.T) {
+		t.Parallel()
+		_, errE := schema.Marks["link"].Create(Attrs{"href": float64(55)})
+		require.EqualError(t, errE, "unexpected attribute value type")
+		assert.Equal(t, "string", errors.Details(errE)["expected"])
+	})
 }
 
 func TestMarkSameSet(t *testing.T) {

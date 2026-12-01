@@ -266,7 +266,13 @@ Everywhere the TypeScript code calls Fragment.from with an array or a single nod
     func (n *Node) ToJSON() map[string]any
     func (n *Node) MarshalJSON() ([]byte, error)
     func nodeFromJSON(schema *Schema, value any) (*Node, errors.E)   // TS Node.fromJSON; does not run Check
+    func checkAttrs(attrs map[string]*Attribute, values Attrs, kind, name string) errors.E  // run by Check for the node and each of its marks
     func utf16Length(s string) int
+
+The v8InternHack which TextNode.textBetween and TextNode.cut apply to sliced text is not ported: it works around a V8
+memory leak. Go substrings share the memory of the string they are sliced from too, so Node.TextBetween and
+Fragment.TextBetween can return a substring of a text node's text, and a caller which keeps a small result after
+dropping the document can copy it with strings.Clone. Node.cut is not ported.
 
 #### content.go
 
@@ -343,6 +349,7 @@ so the Go code panics if it happens.
         OnInvalid  string
     }
     func (a *Attribute) IsRequired() bool
+    func validateAttr(attr *Attribute, value any) errors.E  // runs attr.Validate, a value equal to the default is valid
 
     type NodeType struct {
         Name          string
@@ -371,7 +378,6 @@ so the Go code panics if it happens.
     func (nt *NodeType) CreateAndFill(attrs Attrs, content *Fragment, marks []*Mark) (*Node, errors.E)  // nil, nil when no fill exists
     func (nt *NodeType) ValidContent(content *Fragment) bool
     func (nt *NodeType) CheckContent(content *Fragment) errors.E
-    func (nt *NodeType) CheckAttrs(attrs Attrs) errors.E
     func (nt *NodeType) AllowsMarkType(markType *MarkType) bool
     func (nt *NodeType) AllowsMarks(marks []*Mark) bool
     func (nt *NodeType) AllowedMarks(marks []*Mark) []*Mark
@@ -388,7 +394,6 @@ so the Go code panics if it happens.
     func (mt *MarkType) Create(attrs Attrs) (*Mark, errors.E)
     func (mt *MarkType) RemoveFromSet(set []*Mark) []*Mark
     func (mt *MarkType) IsInSet(set []*Mark) *Mark
-    func (mt *MarkType) CheckAttrs(attrs Attrs) errors.E
     func (mt *MarkType) Excludes(other *MarkType) bool
 
     type Schema struct {
@@ -427,13 +432,16 @@ non-nil), mark excluded computation via gatherMarks. Additional compile time val
 - The DOMParser is built eagerly at the end of NewSchema (this compiles the parse rule selectors and validates rule
   shapes).
 
-checkAttrs (Go CheckAttrs) additionally errors when a declared attribute is missing from the given values (TypeScript
-would pass undefined to the validator); computed attrs are always complete, so this only catches malformed JSON input. A
-value equal (compareDeep) to the declared attribute default is always valid and skips the validator: the default is what
-an absent value decodes to and what the onInvalid "drop" policy produces during HTML parsing, so it is acceptable by
-definition (for example a null cite on a blockquote must not be run through the resourceURL validator). Implementations
-constructing a ProseMirror schema from the shared JSON must apply the same rule when wiring named validators into
-AttributeSpec.validate.
+Attribute values are validated as in TypeScript: computeAttrs, which NodeType.Create, CreateChecked, CreateAndFill, and
+MarkType.Create call (and so JSON deserialization and HTML parsing too), validates the given values but not the defaults
+it fills in, and checkAttrs (in node.go, run by Node.Check) validates all values and rejects undeclared attributes.
+checkAttrs additionally errors when a declared attribute is missing from the given values (TypeScript would pass
+undefined to the validator); computed attrs are always complete, so this only catches attrs changed after creation. Both
+validate through validateAttr, for which a value equal (compareDeep) to the declared attribute default is always valid
+and skips the validator. The default is acceptable by definition: computeAttrs fills it in for an absent value, and the
+onInvalid "drop" policy replaces an invalid value with it during HTML parsing (for example a null cite on a blockquote
+must not be run through the resourceURL validator). Implementations constructing a ProseMirror schema from the shared
+JSON must apply the same rule when wiring named validators into AttributeSpec.validate.
 
 #### from_dom.go
 
@@ -713,13 +721,15 @@ corpus of HTML sanitization test inputs; a single trailing newline is stripped f
 6. to_dom.ts DOM construction is replaced by direct string serialization (to_html.go) with the same mark spanning
    semantics.
 7. Text node sizes count UTF-16 code units.
-8. CheckAttrs errors on missing declared attributes instead of passing undefined to validators.
-9. Schema.NodeFromJSON runs a full Check after deserialization (TypeScript Node.fromJSON validates only attrs and
-   marks); collaboration patches arrive through this path, so JSON input must never bypass validation.
+8. checkAttrs errors on missing declared attributes instead of passing undefined to validators. computeAttrs and
+   checkAttrs do not run the validator on a value equal to the attribute default (see validateAttr in schema.go above).
+9. Schema.NodeFromJSON runs a full Check after deserialization (TypeScript Node.fromJSON validates only the given
+   attribute values of the node and its marks, through create); collaboration patches arrive through this path, so JSON
+   input must never bypass validation.
 10. The void element list in the serializer is the full HTML spec list, so the serializer is well formed for any schema.
 11. The schema spec is strict JSON: unknown fields are rejected; editor-only fields are accepted and ignored; validators
     are named.
-12. NodeContext.activeMarks (dead code in 1.25.8) is not ported.
+12. NodeContext.activeMarks (declared but never used upstream) is not ported.
 13. CreateChecked refuses to construct text nodes like Create does (the TypeScript createChecked lacks the guard and
     would silently build a broken text node without text).
 14. Deserialization and node construction reject malformed JSON values that TypeScript silently coerces through

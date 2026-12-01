@@ -644,10 +644,22 @@ func TestNewSchemaBuiltinValidators(t *testing.T) {
 		})
 	}
 
+	t.Run("Create reports invalid attribute values", func(t *testing.T) {
+		t.Parallel()
+		_, errE := widget.Create(Attrs{"count": "bad"}, nil, nil)
+		assert.EqualError(t, errE, "unexpected attribute value type")
+	})
+
+	t.Run("Create does not validate undeclared attribute values", func(t *testing.T) {
+		t.Parallel()
+		node, errE := widget.Create(Attrs{"count": float64(1), "extra": float64(1)}, nil, nil)
+		require.NoError(t, errE, "% -+#.1v", errE)
+		assert.Equal(t, Attrs{"count": float64(1), "label": nil, "active": false}, node.Attrs)
+	})
+
 	t.Run("Check reports invalid attribute values", func(t *testing.T) {
 		t.Parallel()
-		node, errE := widget.Create(Attrs{"count": "bad"}, nil, nil)
-		require.NoError(t, errE, "% -+#.1v", errE)
+		node := newNode(widget, Attrs{"count": "bad", "label": nil, "active": false}, nil, nil)
 		assert.EqualError(t, node.Check(), "unexpected attribute value type")
 	})
 
@@ -660,16 +672,16 @@ func TestNewSchemaBuiltinValidators(t *testing.T) {
 		assert.Equal(t, Attrs{"count": float64(0), "label": nil, "active": false}, node.Attrs)
 	})
 
-	t.Run("CheckAttrs reports a missing declared attribute", func(t *testing.T) {
+	t.Run("Check reports a missing declared attribute", func(t *testing.T) {
 		t.Parallel()
-		errE := widget.CheckAttrs(Attrs{"count": float64(1)})
-		assert.EqualError(t, errE, "missing attribute")
+		node := newNode(widget, Attrs{"count": float64(1)}, nil, nil)
+		assert.EqualError(t, node.Check(), "missing attribute")
 	})
 
-	t.Run("CheckAttrs reports an undeclared attribute", func(t *testing.T) {
+	t.Run("Check reports an undeclared attribute", func(t *testing.T) {
 		t.Parallel()
-		errE := widget.CheckAttrs(Attrs{"count": float64(1), "label": nil, "active": true, "extra": float64(1)})
-		assert.EqualError(t, errE, "unsupported attribute")
+		node := newNode(widget, Attrs{"count": float64(1), "label": nil, "active": true, "extra": float64(1)}, nil, nil)
+		assert.EqualError(t, node.Check(), "unsupported attribute")
 	})
 }
 
@@ -702,6 +714,41 @@ func TestParseHTMLOnInvalid(t *testing.T) {
 		require.Equal(t, 1, blockquote.ChildCount())
 		assert.Equal(t, "blockquote_paragraph", blockquote.Child(0).Type.Name)
 		assert.Equal(t, "hi", blockquote.TextContent())
+	})
+}
+
+func TestCreateValidatesAttrs(t *testing.T) {
+	t.Parallel()
+	schema := schemaTestLoadSchema(t, "example-schema.json", schemaTestExampleValidators())
+
+	t.Run("node attribute failing its validator", func(t *testing.T) {
+		t.Parallel()
+		_, errE := schema.Nodes["blockquote"].Create(Attrs{"cite": "javascript:alert(1)"}, nil, nil)
+		assert.EqualError(t, errE, "invalid resource URL: javascript:alert(1)")
+	})
+
+	t.Run("node attribute equal to its default is not validated", func(t *testing.T) {
+		t.Parallel()
+		node, errE := schema.Nodes["blockquote"].Create(Attrs{"cite": nil}, nil, nil)
+		require.NoError(t, errE, "% -+#.1v", errE)
+		assert.Equal(t, Attrs{"cite": nil}, node.Attrs)
+	})
+
+	t.Run("mark attribute failing its validator", func(t *testing.T) {
+		t.Parallel()
+		_, errE := schema.Marks["link"].Create(Attrs{"href": "javascript:alert(1)"})
+		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+		_, errE = schema.Mark("link", Attrs{"href": "javascript:alert(1)"})
+		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+	})
+
+	t.Run("JSON attribute failing its validator", func(t *testing.T) {
+		t.Parallel()
+		_, errE := schema.MarkFromJSON([]byte(`{"type":"link","attrs":{"href":"javascript:alert(1)"}}`))
+		assert.EqualError(t, errE, "invalid link URL: javascript:alert(1)")
+		input := `{"type":"doc","content":[{"type":"blockquote","attrs":{"cite":"javascript:alert(1)"},"content":[{"type":"blockquote_paragraph"}]}]}`
+		_, errE = schema.NodeFromJSON([]byte(input))
+		assert.EqualError(t, errE, "invalid resource URL: javascript:alert(1)")
 	})
 }
 

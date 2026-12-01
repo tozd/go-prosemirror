@@ -823,6 +823,43 @@ func TestForeignNamespacedScriptSanitized(t *testing.T) {
 	assert.NotContains(t, out, "color")
 }
 
+// TestParseBodyIsBlock checks that a body element without a matching parse rule is treated as a block element: it closes an open paragraph and its inline
+// content is parsed into a paragraph of its own. ParseHTML parses input in a div context, where the HTML parser drops body tags, so the trees are built
+// directly. The expected documents were produced by prosemirror-model 1.25.13 for the same DOM trees.
+func TestParseBodyIsBlock(t *testing.T) {
+	t.Parallel()
+
+	s := fixtureSchema(t, "basic-schema.json")
+	element := func(a atom.Atom, children ...*html.Node) *html.Node {
+		node := &html.Node{Type: html.ElementNode, DataAtom: a, Data: a.String()} //nolint:exhaustruct_v5
+		for _, child := range children {
+			node.AppendChild(child)
+		}
+		return node
+	}
+	text := func(data string) *html.Node {
+		return &html.Node{Type: html.TextNode, Data: data} //nolint:exhaustruct_v5
+	}
+
+	tests := []struct {
+		name string
+		dom  *html.Node
+		want string
+	}{
+		{"text then body", element(atom.Div, text("a"), element(atom.Body, text("b"))), `doc(paragraph("a"), paragraph("b"))`},
+		{"body then text", element(atom.Div, element(atom.Body, text("a")), text("b")), `doc(paragraph("a"), paragraph("b"))`},
+		{"span for comparison", element(atom.Div, text("a"), element(atom.Span, text("b"))), `doc(paragraph("ab"))`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc, errE := s.domParser.Parse(tt.dom, ParseOptions{})
+			require.NoError(t, errE, "% -+#.1v", errE)
+			assert.Equal(t, tt.want, doc.String())
+		})
+	}
+}
+
 // TestParseContentMatchUnicodeWhitespace checks that the content expression tokenizer treats Unicode whitespace as a separator, mirroring the JavaScript
 // "\s" class the reference token stream uses.
 func TestParseContentMatchUnicodeWhitespace(t *testing.T) {

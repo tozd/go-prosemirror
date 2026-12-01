@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Port of prosemirror-model updated to v1.25.13.
+- `NodeType.Create`, `NodeType.CreateChecked`, `NodeType.CreateAndFill`, and `MarkType.Create` validate the given
+  attribute values, so `Schema.Node`, `Schema.Mark`, JSON deserialization, and HTML parsing validate them as well.
+  A value equal to the attribute default is not validated.
+- A `body` element without a matching parse rule is parsed as a block element.
+- prosemirror-model 1.25.13 is required as a peer dependency of the NPM package.
+
+### Removed
+
+- `NodeType.CheckAttrs` and `MarkType.CheckAttrs` methods. `Node.Check` validates node and mark attributes.
+
 ## [0.3.0] - 2026-12-01
 
 ### Changed

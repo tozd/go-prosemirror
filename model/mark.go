@@ -128,10 +128,6 @@ func markFromJSON(schema *Schema, value any) (*Mark, errors.E) {
 	if errE != nil {
 		return nil, errE
 	}
-	errE = typ.CheckAttrs(mark.Attrs)
-	if errE != nil {
-		return nil, errE
-	}
 	return mark, nil
 }
 

@@ -3,6 +3,9 @@
 package model
 
 import (
+	"maps"
+	"slices"
+
 	"gitlab.com/tozd/go/errors"
 	"gitlab.com/tozd/go/x"
 )
@@ -246,13 +249,13 @@ func (n *Node) Check() errors.E {
 	if errE != nil {
 		return errE
 	}
-	errE = n.Type.CheckAttrs(n.Attrs)
+	errE = checkAttrs(n.Type.Attrs, n.Attrs, "node", n.Type.Name)
 	if errE != nil {
 		return errE
 	}
 	copied := NoMarks
 	for _, mark := range n.Marks {
-		errE = mark.Type.CheckAttrs(mark.Attrs)
+		errE = checkAttrs(mark.Type.Attrs, mark.Attrs, "mark", mark.Type.Name)
 		if errE != nil {
 			return errE
 		}
@@ -361,10 +364,6 @@ func nodeFromJSON(schema *Schema, value any) (*Node, errors.E) {
 	if errE != nil {
 		return nil, errE
 	}
-	errE = typ.CheckAttrs(node.Attrs)
-	if errE != nil {
-		return nil, errE
-	}
 	return node, nil
 }
 
@@ -373,6 +372,38 @@ func wrapMarks(marks []*Mark, str string) string {
 		str = marks[i].Type.Name + "(" + str + ")"
 	}
 	return str
+}
+
+// checkAttrs checks the given attribute values against the declared attributes: undeclared attributes, missing declared attributes, and validation failures
+// are errors. A value equal to the declared attribute default is always valid (see validateAttr). The kind argument is "node" or "mark" and is used in error
+// details together with the type name.
+func checkAttrs(attrs map[string]*Attribute, values Attrs, kind, name string) errors.E {
+	for _, attr := range slices.Sorted(maps.Keys(values)) {
+		if _, ok := attrs[attr]; !ok {
+			errE := errors.New("unsupported attribute")
+			details := errors.Details(errE)
+			details["attribute"] = attr
+			details["kind"] = kind
+			details["type"] = name
+			return errE
+		}
+	}
+	for _, attr := range slices.Sorted(maps.Keys(attrs)) {
+		value, ok := values[attr]
+		if !ok {
+			errE := errors.New("missing attribute")
+			details := errors.Details(errE)
+			details["attribute"] = attr
+			details["kind"] = kind
+			details["type"] = name
+			return errE
+		}
+		errE := validateAttr(attrs[attr], value)
+		if errE != nil {
+			return errE
+		}
+	}
+	return nil
 }
 
 // jsonStringifyString quotes a string the way JavaScript JSON.stringify does: HTML characters are left raw and only the JSON-mandated characters are

@@ -12,7 +12,7 @@ schema in the browser from the same shareable JSON.
 
 The components currently available:
 
-- `model` package, ported from [prosemirror-model](https://github.com/ProseMirror/prosemirror-model) v1.25.8 – the
+- `model` package, ported from [prosemirror-model](https://github.com/ProseMirror/prosemirror-model) v1.25.13 – the
   document model: schemas, nodes, marks, content expressions, HTML fragment parsing, and canonical HTML serialization.
 
 Each ported component mirrors the structure of its ProseMirror
